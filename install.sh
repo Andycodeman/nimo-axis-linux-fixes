@@ -33,6 +33,15 @@ fetch() { # fetch URL FILE
 	elif command -v wget >/dev/null; then wget -qO "$2" "$1"
 	else return 1; fi
 }
+# Open the app in its own systemd scope. Started straight from here it would share the
+# scope of whatever ran this script (a terminal, an IDE) and be killed when that one stops.
+start_app() {
+	if command -v systemd-run >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
+		(setsid systemd-run --user --scope --collect --quiet nimo-control-center-launch >/dev/null 2>&1 &) || true
+	else
+		(setsid nimo-control-center-launch >/dev/null 2>&1 &) || true
+	fi
+}
 
 [ "$(id -u)" -ne 0 ] || die "run this as your normal user, not with sudo. It asks for your password when it needs it."
 [ "$(uname -m)" = x86_64 ] || die "this is for the NIMO AXIS 395 (x86_64)."
@@ -148,7 +157,7 @@ if command -v apt-get >/dev/null && [ ! -f "$(dirname "$0")/driver/nimo-wmi.c" ]
 	note "Remove it in Discover / Software, or with:  sudo apt purge nimo-control-center"
 	if secure_boot_help; then
 		if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-			(setsid nimo-control-center-launch >/dev/null 2>&1 &) || true
+			start_app
 		fi
 	else
 		note ""
@@ -326,7 +335,7 @@ else
 		note "The old driver is still running; reboot to finish."
 	fi
 	if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-		(setsid nimo-control-center-launch >/dev/null 2>&1 &) || true
+		start_app
 	fi
 fi
 note "Remove it all with:  curl -fsSL https://raw.githubusercontent.com/$REPO/main/uninstall.sh | sh"
