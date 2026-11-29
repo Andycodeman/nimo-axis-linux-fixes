@@ -841,13 +841,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(p) = profile {
                 ui.set_profile(p as i32);
             }
+            // The SSD temperature is on the Dashboard and System Information.
+            // Not while minimized (X11 says so; on Wayland the app isn't told).
+            if ui.window().is_visible() && !ui.window().is_minimized() && matches!(ui.get_page(), 0 | 1) {
+                let temps = sysinfo::ssd_temps();
+                ui.set_ssd_temp(temps.iter().copied().fold(0.0, f32::max));
+                ui.set_ssd_temps(sysinfo::ssd_temps_text(&temps).into());
+            }
             if ui.window().is_visible() && ui.get_page() == 1 {
-                // Not while minimized (X11 says so; on Wayland the app isn't told).
-                if !ui.window().is_minimized() {
-                    let temps = sysinfo::ssd_temps();
-                    ui.set_ssd_temp(temps.iter().copied().fold(0.0, f32::max));
-                    ui.set_ssd_temps(sysinfo::ssd_temps_text(&temps).into());
-                }
                 if let Ok(st) = u.try_lock() {
                     ui.set_update_checked(update::checked_text(&st, update::now()).into());
                 }

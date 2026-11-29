@@ -270,6 +270,7 @@ component NeedleGauge inherits Rectangle {
 
 component Thermometer inherits Rectangle {
     in property <float> value;   // °C
+    in property <string> caption;   // shown before the reading, e.g. "SSD"
     property <float> frac: Math.max(0.05, Math.min(1, value / 100));
     property <length> tube: Math.max(60px, self.height - 34px);
     min-width: 60px;
@@ -307,7 +308,7 @@ component Thermometer inherits Rectangle {
         y: parent.height - 28px;
         width: 100%;
         horizontal-alignment: center;
-        text: Math.round(value) + "°C";
+        text: (caption == "" ? "" : caption + " ") + Math.round(value) + "°C";
         color: Theme.text;
         font-size: 17px;
     }
@@ -1000,9 +1001,11 @@ export component AppWindow inherits Window {
                             HorizontalLayout {
                                 vertical-stretch: 1;
                                 spacing: 10px;
-                                Ring { value: battery; caption: "Battery"; }
-                                Ring { value: memory; caption: "Memory"; }
-                                Ring { value: storage; caption: "Storage"; }
+                                // Narrower than the default, so the SSD fits beside them at the smallest window size.
+                                Ring { value: battery; caption: "Battery"; min-width: 90px; }
+                                Ring { value: memory; caption: "Memory"; min-width: 90px; }
+                                Ring { value: storage; caption: "Storage"; min-width: 90px; }
+                                Thermometer { value: ssd-temp; caption: "SSD"; min-width: 80px; }
                             }
                         }
                     }
