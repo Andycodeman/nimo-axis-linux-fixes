@@ -1,5 +1,5 @@
-//! "Update available": asks GitHub, at most once a day, which release is the
-//! latest, and remembers the answer in `update.conf` (see `hw::load_update`).
+//! "Update available": asks GitHub, at every launch and otherwise once a day,
+//! which release is the latest, and remembers the answer in `update.conf` (see `hw::load_update`).
 //!
 //! The request carries a `User-Agent` of `nimo-control-center/<version>` and the
 //! stored ETag, nothing else. Errors are silent: a failed check only means it is
@@ -30,8 +30,8 @@ const MAX_NOTES: usize = 3;
 const MAX_NOTE_LEN: usize = 160;
 
 /// Where to ask, and whether this is a test. `NIMO_UPDATE_URL` points the check
-/// at another server (a VM test against a local `latest.json`); then the app
-/// should check at every start instead of once a day.
+/// at another server (a VM test against a local `latest.json`); then the first
+/// check runs straight away instead of after a delay.
 pub fn endpoint() -> (String, bool) {
     match std::env::var("NIMO_UPDATE_URL") {
         Ok(url) if !url.is_empty() => (url, true),

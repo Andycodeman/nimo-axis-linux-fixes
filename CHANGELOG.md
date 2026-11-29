@@ -3,6 +3,7 @@
 ## 1.4.1 (2026-11-28)
 
 - **The keyboard lights up again after sleep.** It used to come back dark until you opened the app and turned the light on again: the driver sent the fan mode again on wake but not the lighting, and the app only re-applies it at login. The driver now sends the last lighting it set (colours or effect, brightness, speed, light bars, and the keyboard's sleep timer) once the laptop has woken, whether or not the app is running. Until something has been set since the driver loaded, it leaves the keyboard alone.
+- **The app checks for an update every time you launch it**, as well as once a day while it runs. Quitting Control Center and opening it again, or opening its window from the menu while it sits in the tray, now looks for a new release a few seconds later (a minute after a login start, so the network is up). It used to check only once a day, so a release could take up to a day to show.
 - nimo-wmi 0.9.
 - Not yet tested on the laptop: sleep and wake with the new driver.
 

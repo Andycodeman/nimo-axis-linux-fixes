@@ -16,7 +16,7 @@ mod update;
 
 use ksni::blocking::TrayMethods;
 use slint::{Color, ComponentHandle, ModelRc, VecModel};
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -349,12 +349,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("couldn't set the app id: {e}");
     }
     let weak = ui.as_weak();
+    // Check for an update at every launch, as well as once a day: when this copy
+    // starts, and when a later launch opens its window.
+    let check_now = Arc::new(AtomicBool::new(true));
     let instance = if preview.is_some() {
         None
     } else {
         let w = weak.clone();
+        let check_now = check_now.clone();
         let handler = move |r| match r {
             single::Request::Activate => {
+                check_now.store(true, Ordering::Relaxed);
                 let _ = w.upgrade_in_event_loop(|ui| {
                     let _ = ui.show();
                 });
@@ -751,11 +756,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ---- live readings every 2 s ----
     let sampler = RefCell::new(sysinfo::Sampler::default());
     let upgrade = RefCell::new(single::Upgrade::default());
-    // NIMO_UPDATE_URL (a test server) checks at every start, straight away.
+    // NIMO_UPDATE_URL (a test server) checks straight away. Otherwise the first
+    // check waits a minute after a login start, so the network is up, and a few
+    // seconds after a launch from the menu.
     let (update_url, update_test) = update::endpoint();
-    let first_check = Cell::new(update_test);
-    // Otherwise the first check waits a minute after start, so the network is up at login.
-    let check_after = Instant::now() + if update_test { Duration::ZERO } else { Duration::from_secs(60) };
+    let check_after = Instant::now()
+        + Duration::from_secs(match (update_test, tray_only) {
+            (true, _) => 0,
+            (false, true) => 60,
+            (false, false) => 5,
+        });
     let checking = Arc::new(AtomicBool::new(false));
     // A reload (an upgrade) or a late load resets the driver's lighting and fans.
     // (loaded, srcversion, re-apply due at the next refresh)
@@ -768,8 +778,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         move || {
             let ui = w.unwrap();
             if checker && !checking.load(Ordering::Relaxed) && Instant::now() >= check_after {
-                let due = u.try_lock().is_ok_and(|st| st.check && (first_check.replace(false) || st.due(update::now())));
+                let due = u.try_lock().is_ok_and(|st| st.check && (check_now.load(Ordering::Relaxed) || st.due(update::now())));
                 if due {
+                    check_now.store(false, Ordering::Relaxed);
                     check_for_update(w.clone(), u.clone(), update_url.clone(), checking.clone());
                 }
             }
