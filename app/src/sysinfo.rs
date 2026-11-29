@@ -120,6 +120,32 @@ impl Sampler {
     }
 }
 
+/// Each NVMe (or SATA, through `drivetemp`) drive's temperature in °C, in a
+/// fixed order. Reading an NVMe sensor asks the drive for its SMART log, so
+/// callers only do it while the reading is on screen.
+pub fn ssd_temps() -> Vec<f32> {
+    let Ok(dir) = fs::read_dir("/sys/class/hwmon") else { return Vec::new() };
+    let mut drives: Vec<(PathBuf, f32)> = dir
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| matches!(read(p.join("name")).as_deref(), Some("nvme" | "drivetemp")))
+        .filter_map(|p| {
+            let t = read_num(p.join("temp1_input"))? as f32 / 1000.0;
+            Some((fs::canonicalize(p.join("device")).unwrap_or(p), t))
+        })
+        .collect();
+    drives.sort_by(|a, b| a.0.cmp(&b.0));
+    drives.into_iter().map(|(_, t)| t).collect()
+}
+
+/// "36°C", or "36°C · 41°C" with two drives; "Not available" with none.
+pub fn ssd_temps_text(temps: &[f32]) -> String {
+    if temps.is_empty() {
+        return "Not available".into();
+    }
+    temps.iter().map(|t| format!("{}°C", t.round())).collect::<Vec<_>>().join(" · ")
+}
+
 fn root_usage() -> Option<f32> {
     let path = std::ffi::CString::new("/").ok()?;
     let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
@@ -489,5 +515,13 @@ mod tests {
             "Plugged in · holding at 78 % · charges again below 75 %"
         );
         assert_eq!(text(Some(true), Some(("Charging", 78, 500_000)), LIMIT), "Charging to 80 % · 1 W");
+    }
+
+    #[test]
+    fn ssd_temperatures() {
+        use super::ssd_temps_text;
+        assert_eq!(ssd_temps_text(&[]), "Not available");
+        assert_eq!(ssd_temps_text(&[34.85]), "35°C");
+        assert_eq!(ssd_temps_text(&[34.85, 41.2]), "35°C · 41°C");
     }
 }

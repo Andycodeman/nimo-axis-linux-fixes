@@ -117,7 +117,7 @@ Every route removes the driver, the app and the permissions rule, and sets the b
 The same four pages as NIMO's Windows Control Center, in the same look:
 
 - **Dashboard:** CPU and GPU frequency dials, temperatures and usage; battery, memory and storage. Quick switches for speaker mute, touchpad, Windows key, PrtScrn key and Function key.
-- **System Information:** model, CPU, GPU, mainboard, display panel, audio, network, OS, memory, storage and battery, with live temperatures.
+- **System Information:** model, CPU, GPU, mainboard, display panel, audio, network, OS, memory, storage and battery, with live CPU, GPU and SSD temperatures.
 - **Lighting Setting:**
   - The full keyboard, number pad included, glowing in its zone colours. Click a key to paint its zone, or a light-bar button to paint that bar.
   - All 9 firmware effects (Always, Breath, Rainbow, Wave, Cycle, Twinkle, Ripple, Reactive, Rainbow ripple), previewed live.

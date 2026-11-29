@@ -738,6 +738,8 @@ export component AppWindow inherits Window {
     in property <float> battery;
     in property <float> memory;
     in property <float> storage;
+    in property <float> ssd-temp;      // the hottest drive
+    in property <string> ssd-temps: "…";
     in-out property <bool> speaker-mute;
     in-out property <bool> touchpad: true;
     in-out property <bool> win-key: true;
@@ -1130,6 +1132,23 @@ export component AppWindow inherits Window {
                             }
                         }
                         Row {
+                            Text { text: "Storage"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                            Text { text: storage-size; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                            Text { text: "SSD Temperature"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Text { text: ssd-temps; color: Theme.text; font-size: 17px; vertical-alignment: center; min-width: 60px; }
+                                Rectangle {
+                                    height: 6px;
+                                    y: (parent.height - self.height) / 2;
+                                    max-width: 260px;
+                                    border-radius: 3px;
+                                    background: #6d7577;
+                                    Rectangle { x: 0; width: parent.width * Math.min(1, ssd-temp / 100); border-radius: 3px; background: #23b43c; }
+                                }
+                            }
+                        }
+                        Row {
                             Text { text: "Mainboard"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
                             Text { text: board; color: Theme.text; font-size: 17px; vertical-alignment: center; }
                             Text { text: "Memory"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
@@ -1138,14 +1157,12 @@ export component AppWindow inherits Window {
                         Row {
                             Text { text: "Display"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
                             Text { text: display; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: "Storage"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: storage-size; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                            Text { text: "Network card"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                            Text { text: network; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; }
                         }
                         Row {
                             Text { text: "Audio card"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: audio; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; }
-                            Text { text: "Network card"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: network; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; }
+                            Text { text: audio; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; colspan: 3; }
                         }
                         Row {
                             Text { text: "Battery capacity"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
