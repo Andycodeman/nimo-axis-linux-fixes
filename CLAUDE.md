@@ -32,7 +32,7 @@ Linux support for the NIMO AXIS 395 (N161L): the `nimo-wmi` kernel driver (`driv
 - **A light-bar colour command stops a running effect after one pass.** Send the bars first and the effect last; brightness and speed changes re-issue the effect.
 - The keyboard has **4 zones, not per-key lighting**. Every effect runs per zone, and the app's preview must too.
 - Ripple, Reactive and Rainbow ripple only light keys as they're typed.
-- The keyboard forgets its lighting at reboot; the app's tray instance re-applies it at login.
+- The keyboard forgets its lighting at reboot; the app's tray instance re-applies it at login. It also comes back dark from sleep; the driver re-sends its cached state from a PM notifier (`PM_POST_SUSPEND`), after every device has resumed, as work, and only once something has been set since load.
 - The power mode lives in the firmware variable `ECPM` (boots as 3 = Performance), and the firmware re-applies its power limits on every AC plug/unplug.
 - **TUXEDO's `ite_829x` (tuxedo-drivers) binds the keyboard's USB id 048d:8910** with no model check and resets the lighting on probe and resume. install.sh offers to block it with `/etc/modprobe.d/nimo-block-ite_829x.conf` (marker comment; uninstall.sh and postrm delete only a marked file). No other tuxedo module matches this laptop.
 - **Never hard-code the WMI device path.** Since kernel 6.17 it is `8600ACCE-…-N` (CachyOS, Arch) unless `CONFIG_ACPI_WMI_LEGACY_DEVICE_NAMES=y` (Ubuntu). The app finds it with `hw::find_wmi_dev`.

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **The keyboard lights up again after sleep.** It used to come back dark until you opened the app and turned the light on again: the driver sent the fan mode again on wake but not the lighting, and the app only re-applies it at login. The driver now sends the last lighting it set (colours or effect, brightness, speed, light bars, and the keyboard's sleep timer) once the laptop has woken, whether or not the app is running. Until something has been set since the driver loaded, it leaves the keyboard alone.
+- nimo-wmi 0.9.
+- Not yet tested on the laptop: sleep and wake with the new driver.
+
 ## 1.4.0 (2026-11-27)
 
 - **Fan speed Auto / Max.** The Power Mode page has a Fan speed row with **Auto** and **Max (fan 1)**, and the driver has a new `fan_mode` file (`auto` or `max`) in its WMI device's folder. It uses the firmware's own fan-control sequence: command 0x11 into EC 0x30, then the mode into EC 0x32, each read back. Max pins fan 1 at about 4000–4200 rpm; fan 2 stays on the EC's automatic curve, as in the firmware (seen on the laptop). Max isn't saved: every boot starts in Auto.

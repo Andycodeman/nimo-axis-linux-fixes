@@ -39,9 +39,11 @@
 #include <linux/power_supply.h>
 #include <linux/slab.h>
 #include <linux/string.h>
+#include <linux/suspend.h>
 #include <linux/sysfs.h>
 #include <linux/platform_profile.h>
 #include <linux/wmi.h>
+#include <linux/workqueue.h>
 #include <acpi/battery.h>
 
 #include "wmcc-fixed.h"
@@ -128,7 +130,11 @@ struct nimo_priv {
 	bool lit;		/* light on, as far as we know */
 	bool bars_set;		/* bar_rgb has been set since load */
 	bool zones_known;	/* zone_rgb is what the keyboard shows (static) */
+	bool kbd_sent;		/* a lighting command has been sent since load */
+	bool timer_sent;	/* sleep_timer has been sent since load */
 	u8 fan_mode;		/* enum nimo_fan_mode, last one we set */
+	struct notifier_block pm_nb;
+	struct work_struct wake_work;	/* lighting again after sleep */
 };
 
 /* ---- WMI ---------------------------------------------------------------- */
@@ -178,7 +184,10 @@ static int nimo_kbd_set(struct nimo_priv *p, u8 zone_mask, const u8 rgb[3],
 	ret = nimo_kbd_call(p, KBD_SET_4ZONE, in, out, sizeof(out));
 	if (ret)
 		return ret;
-	return (out[0] | out[1]) ? -EIO : 0;
+	if (out[0] | out[1])
+		return -EIO;
+	p->kbd_sent = true;
+	return 0;
 }
 
 static int nimo_kbd_off(struct nimo_priv *p)
@@ -529,6 +538,21 @@ static ssize_t kbd_sleep_timer_show(struct device *dev,
  * integer instead of its result buffer (that's why it fails on Windows), so
  * the return value is ignored here.
  */
+static int nimo_kbd_sleep_timer(struct nimo_priv *p, u16 secs)
+{
+	u8 in[8] = { secs & 0xFF, secs >> 8 };
+	int ret;
+
+	ret = nimo_kbd_call(p, KBD_SET_SLEEP_TIMER, in, NULL, 0);
+	/* The method doesn't wait for the EC; give it time before the next command. */
+	msleep(50);
+	if (!ret) {
+		p->sleep_timer = secs;
+		p->timer_sent = true;
+	}
+	return ret;
+}
+
 static ssize_t kbd_sleep_timer_store(struct device *dev,
 				     struct device_attribute *attr,
 				     const char *buf, size_t count)
@@ -542,15 +566,7 @@ static ssize_t kbd_sleep_timer_store(struct device *dev,
 		return ret;
 
 	mutex_lock(&p->lock);
-	{
-		u8 in[8] = { secs & 0xFF, secs >> 8 };
-
-		ret = nimo_kbd_call(p, KBD_SET_SLEEP_TIMER, in, NULL, 0);
-	}
-	/* The method doesn't wait for the EC; give it time before the next command. */
-	msleep(50);
-	if (!ret)
-		p->sleep_timer = secs;
+	ret = nimo_kbd_sleep_timer(p, secs);
 	mutex_unlock(&p->lock);
 	return ret ? ret : count;
 }
@@ -1042,6 +1058,53 @@ static const struct platform_profile_ops nimo_profile_ops = {
 	.profile_set = nimo_profile_set,
 };
 
+/* ---- sleep and wake ------------------------------------------------------ */
+
+/*
+ * The keyboard comes back from sleep dark, and nothing else sends the
+ * lighting again (the app does it only at login). Send what we last set.
+ * Until something has been set since load, our state is only the driver's
+ * defaults, so leave the keyboard alone. It runs as work so that the
+ * commands (~250 ms each) don't hold up the rest of the wake-up.
+ */
+static void nimo_wake_work(struct work_struct *work)
+{
+	struct nimo_priv *p = container_of(work, struct nimo_priv, wake_work);
+	int ret = 0;
+
+	mutex_lock(&p->lock);
+	if (p->timer_sent)
+		ret = nimo_kbd_sleep_timer(p, p->sleep_timer);
+	if (!ret && p->kbd_sent)
+		ret = nimo_kbd_restore(p);
+	mutex_unlock(&p->lock);
+	if (ret)
+		dev_warn(&p->wdev->dev, "couldn't restore the lighting after sleep: %d\n",
+			 ret);
+}
+
+/*
+ * After every device has resumed, not in our own resume callback: the
+ * keyboard (USB 048d:8910) may not be back yet when this device resumes.
+ */
+static int nimo_pm_notify(struct notifier_block *nb, unsigned long action,
+			  void *data)
+{
+	struct nimo_priv *p = container_of(nb, struct nimo_priv, pm_nb);
+
+	if (action == PM_POST_SUSPEND || action == PM_POST_HIBERNATION)
+		schedule_work(&p->wake_work);
+	return NOTIFY_DONE;
+}
+
+static void nimo_pm_remove(void *data)
+{
+	struct nimo_priv *p = data;
+
+	unregister_pm_notifier(&p->pm_nb);
+	cancel_work_sync(&p->wake_work);
+}
+
 /* ---- probe -------------------------------------------------------------- */
 
 static const struct dmi_system_id nimo_dmi_table[] = {
@@ -1111,6 +1174,15 @@ static int nimo_probe(struct wmi_device *wdev, const void *context)
 	/* Unloading (an upgrade's reload) leaves the light as it is, not off. */
 	p->mc.led_cdev.flags |= LED_RETAIN_AT_SHUTDOWN;
 	ret = devm_led_classdev_multicolor_register(dev, &p->mc);
+	if (ret)
+		return ret;
+
+	INIT_WORK(&p->wake_work, nimo_wake_work);
+	p->pm_nb.notifier_call = nimo_pm_notify;
+	ret = register_pm_notifier(&p->pm_nb);
+	if (ret)
+		return ret;
+	ret = devm_add_action_or_reset(dev, nimo_pm_remove, p);
 	if (ret)
 		return ret;
 
@@ -1192,5 +1264,5 @@ module_wmi_driver(nimo_wmi_driver);
 
 MODULE_AUTHOR("Andycodeman");
 MODULE_DESCRIPTION("NIMO AXIS 395 (N161L) keyboard RGB, hotkey toggles, fans, charge limit and power modes");
-MODULE_VERSION("0.8");
+MODULE_VERSION("0.9");
 MODULE_LICENSE("GPL");
