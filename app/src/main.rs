@@ -842,9 +842,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ui.set_profile(p as i32);
             }
             if ui.window().is_visible() && ui.get_page() == 1 {
-                let temps = sysinfo::ssd_temps();
-                ui.set_ssd_temp(temps.iter().copied().fold(0.0, f32::max));
-                ui.set_ssd_temps(sysinfo::ssd_temps_text(&temps).into());
+                // Not while minimized (X11 says so; on Wayland the app isn't told).
+                if !ui.window().is_minimized() {
+                    let temps = sysinfo::ssd_temps();
+                    ui.set_ssd_temp(temps.iter().copied().fold(0.0, f32::max));
+                    ui.set_ssd_temps(sysinfo::ssd_temps_text(&temps).into());
+                }
                 if let Ok(st) = u.try_lock() {
                     ui.set_update_checked(update::checked_text(&st, update::now()).into());
                 }
