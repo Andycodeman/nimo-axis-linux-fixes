@@ -990,7 +990,7 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                                 spacing: 10px;
                                 NeedleGauge { value: cpu-mhz; caption: "Frequency"; }
-                                Thermometer { value: cpu-temp; }
+                                Thermometer { value: cpu-temp; hot: 90; }
                                 Ring { value: cpu-usage; caption: "Usage"; }
                             }
                         }
@@ -1027,7 +1027,7 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                                 spacing: 10px;
                                 NeedleGauge { value: gpu-mhz; maximum: 3000; caption: "Frequency"; }
-                                Thermometer { value: gpu-temp; }
+                                Thermometer { value: gpu-temp; hot: 90; }
                                 Ring { value: gpu-usage; caption: "Usage"; }
                             }
                         }
@@ -1115,7 +1115,7 @@ export component AppWindow inherits Window {
                                     max-width: 260px;
                                     border-radius: 3px;
                                     background: #6d7577;
-                                    Rectangle { x: 0; width: parent.width * Math.min(1, cpu-temp / 100); border-radius: 3px; background: #23b43c; }
+                                    Rectangle { x: 0; width: parent.width * Math.min(1, cpu-temp / 100); border-radius: 3px; background: Math.round(cpu-temp) > 90 ? #ff8a1f : #23b43c; }
                                 }
                             }
                         }
@@ -1132,7 +1132,7 @@ export component AppWindow inherits Window {
                                     max-width: 260px;
                                     border-radius: 3px;
                                     background: #6d7577;
-                                    Rectangle { x: 0; width: parent.width * Math.min(1, gpu-temp / 100); border-radius: 3px; background: #23b43c; }
+                                    Rectangle { x: 0; width: parent.width * Math.min(1, gpu-temp / 100); border-radius: 3px; background: Math.round(gpu-temp) > 90 ? #ff8a1f : #23b43c; }
                                 }
                             }
                         }
