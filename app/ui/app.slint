@@ -29,6 +29,8 @@ global Theme {
     out property <color> muted: #8aa1a6;
     out property <color> line: #1d4046;
     out property <color> panel: #0f1d22;
+    out property <color> orange: #ff8a1f;   // a temperature running hot
+    out property <color> red: #ff3b3b;      // and too hot
 }
 
 // ---- small building blocks -------------------------------------------------------
@@ -268,11 +270,107 @@ component NeedleGauge inherits Rectangle {
     }
 }
 
+// Round − / + button; holding it repeats.
+component StepButton inherits Rectangle {
+    in property <string> text;
+    callback step;
+    property <bool> repeating;
+    width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    border-width: 1.5px;
+    border-color: touch.has-hover ? Theme.accent : Theme.line;
+    background: touch.pressed ? #ffffff14 : transparent;
+    Text { text: root.text; color: Theme.text; font-size: 18px; }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                root.step();
+            }
+            if e.kind != PointerEventKind.down && e.kind != PointerEventKind.move {
+                root.repeating = false;
+            }
+        }
+    }
+    Timer {
+        interval: 400ms;
+        running: touch.pressed && !root.repeating;
+        triggered => { root.repeating = true; }
+    }
+    Timer {
+        interval: 80ms;
+        running: touch.pressed && root.repeating;
+        triggered => { root.step(); }
+    }
+}
+
+// A temperature limit: − 90°C +, 30 to 110 °C.
+component TempStepper inherits HorizontalLayout {
+    in-out property <int> value;
+    in property <color> swatch;
+    callback changed;
+    spacing: 10px;
+    alignment: start;
+    StepButton {
+        text: "−";
+        step => {
+            if value > 30 {
+                value -= 1;
+                changed();
+            }
+        }
+    }
+    HorizontalLayout {
+        width: 76px;
+        spacing: 6px;
+        alignment: center;
+        Rectangle {
+            width: 10px;
+            height: 10px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 5px;
+            background: swatch;
+        }
+        Text { text: value + "°C"; color: Theme.text; font-size: 16px; vertical-alignment: center; }
+    }
+    StepButton {
+        text: "+";
+        step => {
+            if value < 110 {
+                value += 1;
+                changed();
+            }
+        }
+    }
+}
+
+// Round icon button (the temperature colours' gear).
+component IconButton inherits Rectangle {
+    in property <image> icon;
+    callback clicked;
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    background: touch.has-hover ? #ffffff14 : transparent;
+    Image {
+        source: icon;
+        colorize: touch.has-hover ? Theme.accent : Theme.muted;
+        width: 22px;
+        height: 22px;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
 component Thermometer inherits Rectangle {
     in property <float> value;   // °C
     in property <string> caption;   // shown before the reading, e.g. "SSD"
-    in property <float> hot: 1000;  // above this (as shown, rounded) it turns orange
-    property <bool> is-hot: Math.round(value) > hot;
+    in property <int> orange: 1000;  // above this (as shown, rounded) it turns orange,
+    in property <int> red: 1000;     // and above this red
+    property <int> level: Math.round(value) > red ? 2 : Math.round(value) > orange ? 1 : 0;
     property <float> frac: Math.max(0.05, Math.min(1, value / 100));
     property <length> tube: Math.max(60px, self.height - 34px);
     min-width: 60px;
@@ -285,14 +383,16 @@ component Thermometer inherits Rectangle {
         height: tube * 0.8;
         border-radius: 9px;
         border-width: 2px;
-        border-color: is-hot ? #ff8a1f : Theme.accent;
+        border-color: level == 2 ? Theme.red : level == 1 ? Theme.orange : Theme.accent;
         Rectangle {
             x: 5px;
             width: 8px;
             y: parent.height - self.height - 4px;
             height: (parent.height - 8px) * frac;
             border-radius: 4px;
-            background: is-hot ? @linear-gradient(0deg, #ff8a1f 0%, #ffc43a 100%) : @linear-gradient(0deg, Theme.accent 0%, #b5ff3a 100%);
+            background: level == 2 ? @linear-gradient(0deg, Theme.red 0%, #ff8a6a 100%)
+                : level == 1 ? @linear-gradient(0deg, Theme.orange 0%, #ffc43a 100%)
+                : @linear-gradient(0deg, Theme.accent 0%, #b5ff3a 100%);
             animate height { duration: 400ms; }
         }
     }
@@ -303,7 +403,7 @@ component Thermometer inherits Rectangle {
         height: 26px;
         border-radius: 13px;
         border-width: 3px;
-        border-color: is-hot ? #ff8a1f : Theme.accent;
+        border-color: level == 2 ? Theme.red : level == 1 ? Theme.orange : Theme.accent;
         background: Theme.bg;
     }
     Text {
@@ -742,6 +842,13 @@ export component AppWindow inherits Window {
     in property <float> memory;
     in property <float> storage;
     in property <float> ssd-temp;      // the hottest drive
+    // Above these a temperature shows orange, then red (°C); temps.conf.
+    in-out property <int> cpu-orange: 90;
+    in-out property <int> cpu-red: 98;
+    in-out property <int> gpu-orange: 90;
+    in-out property <int> gpu-red: 98;
+    in-out property <int> ssd-orange: 70;
+    in-out property <int> ssd-red: 80;
     in property <string> ssd-temps: "…";
     in-out property <bool> speaker-mute;
     in-out property <bool> touchpad: true;
@@ -822,6 +929,13 @@ export component AppWindow inherits Window {
     callback update-skip();
     callback update-terminal();
     callback open-notes();
+    callback temp-limits-changed();
+    callback temp-limits-default();
+
+    // A System Information bar's colour.
+    pure function temp-colour(t: float, orange: int, red: int) -> color {
+        return Math.round(t) > red ? Theme.red : Math.round(t) > orange ? Theme.orange : #23b43c;
+    }
 
     // The "Update…" panel, also opened from the desktop notification.
     public function show-update-panel() {
@@ -990,15 +1104,23 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                                 spacing: 10px;
                                 NeedleGauge { value: cpu-mhz; caption: "Frequency"; }
-                                Thermometer { value: cpu-temp; hot: 90; }
+                                Thermometer { value: cpu-temp; orange: cpu-orange; red: cpu-red; }
                                 Ring { value: cpu-usage; caption: "Usage"; }
                             }
                         }
                         VerticalLayout {
                             spacing: 18px;
-                            SectionHeader {
-                                icon: @image-url("icons/overview.svg");
-                                title: "Overview";
+                            HorizontalLayout {
+                                spacing: 8px;
+                                SectionHeader {
+                                    icon: @image-url("icons/overview.svg");
+                                    title: "Overview";
+                                }
+                                IconButton {
+                                    icon: @image-url("icons/gear.svg");
+                                    y: (parent.height - self.height) / 2;
+                                    clicked => { temps-popup.show(); }
+                                }
                             }
                             HorizontalLayout {
                                 vertical-stretch: 1;
@@ -1007,7 +1129,7 @@ export component AppWindow inherits Window {
                                 Ring { value: battery; caption: "Battery"; min-width: 90px; }
                                 Ring { value: memory; caption: "Memory"; min-width: 90px; }
                                 Ring { value: storage; caption: "Storage"; min-width: 90px; }
-                                Thermometer { value: ssd-temp; caption: "SSD"; hot: 70; min-width: 80px; }
+                                Thermometer { value: ssd-temp; caption: "SSD"; orange: ssd-orange; red: ssd-red; min-width: 80px; }
                             }
                         }
                     }
@@ -1027,7 +1149,7 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                                 spacing: 10px;
                                 NeedleGauge { value: gpu-mhz; maximum: 3000; caption: "Frequency"; }
-                                Thermometer { value: gpu-temp; hot: 90; }
+                                Thermometer { value: gpu-temp; orange: gpu-orange; red: gpu-red; }
                                 Ring { value: gpu-usage; caption: "Usage"; }
                             }
                         }
@@ -1091,6 +1213,12 @@ export component AppWindow inherits Window {
                             font-size: 26px;
                             font-weight: 700;
                             vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        IconButton {
+                            icon: @image-url("icons/gear.svg");
+                            y: (parent.height - self.height) / 2;
+                            clicked => { temps-popup.show(); }
                         }
                     }
                     GridLayout {
@@ -1115,7 +1243,7 @@ export component AppWindow inherits Window {
                                     max-width: 260px;
                                     border-radius: 3px;
                                     background: #6d7577;
-                                    Rectangle { x: 0; width: parent.width * Math.min(1, cpu-temp / 100); border-radius: 3px; background: Math.round(cpu-temp) > 90 ? #ff8a1f : #23b43c; }
+                                    Rectangle { x: 0; width: parent.width * Math.min(1, cpu-temp / 100); border-radius: 3px; background: temp-colour(cpu-temp, cpu-orange, cpu-red); }
                                 }
                             }
                         }
@@ -1132,7 +1260,7 @@ export component AppWindow inherits Window {
                                     max-width: 260px;
                                     border-radius: 3px;
                                     background: #6d7577;
-                                    Rectangle { x: 0; width: parent.width * Math.min(1, gpu-temp / 100); border-radius: 3px; background: Math.round(gpu-temp) > 90 ? #ff8a1f : #23b43c; }
+                                    Rectangle { x: 0; width: parent.width * Math.min(1, gpu-temp / 100); border-radius: 3px; background: temp-colour(gpu-temp, gpu-orange, gpu-red); }
                                 }
                             }
                         }
@@ -1149,7 +1277,7 @@ export component AppWindow inherits Window {
                                     max-width: 260px;
                                     border-radius: 3px;
                                     background: #6d7577;
-                                    Rectangle { x: 0; width: parent.width * Math.min(1, ssd-temp / 100); border-radius: 3px; background: Math.round(ssd-temp) > 70 ? #ff8a1f : #23b43c; }
+                                    Rectangle { x: 0; width: parent.width * Math.min(1, ssd-temp / 100); border-radius: 3px; background: temp-colour(ssd-temp, ssd-orange, ssd-red); }
                                 }
                             }
                         }
@@ -1646,6 +1774,79 @@ export component AppWindow inherits Window {
                             update-terminal();
                             update-popup.close();
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    temps-popup := PopupWindow {
+        x: (root.width - 560px) / 2;
+        y: (root.height - 360px) / 2;
+        width: 560px;
+        height: 360px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.panel;
+            border-radius: 16px;
+            border-width: 1.5px;
+            border-color: Theme.accent-dim;
+            drop-shadow-blur: 30px;
+            drop-shadow-color: #000c;
+            VerticalLayout {
+                padding: 22px;
+                spacing: 14px;
+                Text {
+                    text: "Temperature colours";
+                    color: Theme.text;
+                    font-size: 18px;
+                }
+                Text {
+                    text: "Readings above these turn orange, then red, on the Dashboard and System Information.";
+                    color: Theme.muted;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                GridLayout {
+                    spacing-horizontal: 24px;
+                    spacing-vertical: 10px;
+                    Row {
+                        Rectangle {}
+                        Text { text: "Orange above"; color: Theme.accent; font-size: 15px; }
+                        Text { text: "Red above"; color: Theme.accent; font-size: 15px; }
+                    }
+                    Row {
+                        Text { text: "CPU"; color: Theme.text; font-size: 16px; vertical-alignment: center; }
+                        TempStepper { value <=> cpu-orange; swatch: Theme.orange; changed => { temp-limits-changed(); } }
+                        TempStepper { value <=> cpu-red; swatch: Theme.red; changed => { temp-limits-changed(); } }
+                    }
+                    Row {
+                        Text { text: "GPU"; color: Theme.text; font-size: 16px; vertical-alignment: center; }
+                        TempStepper { value <=> gpu-orange; swatch: Theme.orange; changed => { temp-limits-changed(); } }
+                        TempStepper { value <=> gpu-red; swatch: Theme.red; changed => { temp-limits-changed(); } }
+                    }
+                    Row {
+                        Text { text: "SSD"; color: Theme.text; font-size: 16px; vertical-alignment: center; }
+                        TempStepper { value <=> ssd-orange; swatch: Theme.orange; changed => { temp-limits-changed(); } }
+                        TempStepper { value <=> ssd-red; swatch: Theme.red; changed => { temp-limits-changed(); } }
+                    }
+                }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 12px;
+                    alignment: end;
+                    PillButton {
+                        text: "Reset to defaults";
+                        min-height: 40px;
+                        width: 180px;
+                        clicked => { temp-limits-default(); }
+                    }
+                    PillButton {
+                        text: "Done";
+                        min-height: 40px;
+                        width: 120px;
+                        selected: true;
+                        clicked => { temps-popup.close(); }
                     }
                 }
             }

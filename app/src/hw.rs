@@ -473,6 +473,64 @@ pub fn save_presets(presets: &[UserPreset]) -> io::Result<()> {
     write_config("presets.conf", &text)
 }
 
+// ---- temperature colours --------------------------------------------------------
+
+/// Readings above `.0` show orange and above `.1` red (°C), per sensor.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct TempLimits {
+    pub cpu: (i32, i32),
+    pub gpu: (i32, i32),
+    pub ssd: (i32, i32),
+}
+
+impl Default for TempLimits {
+    /// The chip slows itself down at about 100 °C; NVMe drives throttle in the 80s.
+    fn default() -> Self {
+        TempLimits { cpu: (90, 98), gpu: (90, 98), ssd: (70, 80) }
+    }
+}
+
+/// The range the settings allow (°C), as in the settings popup.
+const TEMP_LIMIT_RANGE: std::ops::RangeInclusive<i32> = 30..=110;
+
+impl TempLimits {
+    fn parse(text: &str) -> Self {
+        let mut t = TempLimits::default();
+        for line in text.lines() {
+            let Some((k, v)) = line.split_once('=') else { continue };
+            let n: Vec<i32> = v.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+            let [orange, red] = n[..] else { continue };
+            if !TEMP_LIMIT_RANGE.contains(&orange) || !TEMP_LIMIT_RANGE.contains(&red) {
+                continue;
+            }
+            match k.trim() {
+                "cpu" => t.cpu = (orange, red),
+                "gpu" => t.gpu = (orange, red),
+                "ssd" => t.ssd = (orange, red),
+                _ => {}
+            }
+        }
+        t
+    }
+
+    fn format(&self) -> String {
+        let line = |k: &str, (o, r): (i32, i32)| format!("{k}={o} {r}\n");
+        format!("# orange red (°C)\n{}{}{}", line("cpu", self.cpu), line("gpu", self.gpu), line("ssd", self.ssd))
+    }
+}
+
+/// temps.conf: when the temperature readings turn orange and red.
+pub fn load_temp_limits() -> TempLimits {
+    config_file("temps.conf")
+        .and_then(|p| fs::read_to_string(p).ok())
+        .map(|t| TempLimits::parse(&t))
+        .unwrap_or_default()
+}
+
+pub fn save_temp_limits(t: &TempLimits) -> io::Result<()> {
+    write_config("temps.conf", &t.format())
+}
+
 // ---- update check ---------------------------------------------------------------
 
 /// update.conf: the "Check for updates" switch and what the last check found.
@@ -497,6 +555,16 @@ fn save_update_at(path: &Path, s: &update::State) -> io::Result<()> {
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn temp_limits_round_trip() {
+        let t = TempLimits { cpu: (85, 95), gpu: (80, 90), ssd: (65, 75) };
+        assert_eq!(TempLimits::parse(&t.format()), t);
+        assert_eq!(TempLimits::parse(""), TempLimits::default());
+        // Bad or out-of-range lines keep the default for that sensor.
+        let odd = TempLimits::parse("cpu=85\ngpu=5 500\nssd=60 x 70\n");
+        assert_eq!(odd, TempLimits { ssd: (60, 70), ..TempLimits::default() });
+    }
 
     #[test]
     fn waiting_to_recharge_needs_a_start_below_end_minus_one() {

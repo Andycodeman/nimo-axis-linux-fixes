@@ -228,6 +228,22 @@ fn write_charge_start(start: u8) -> io::Result<()> {
     }
 }
 
+fn show_temp_limits(ui: &AppWindow, t: &hw::TempLimits) {
+    ui.set_cpu_orange(t.cpu.0);
+    ui.set_cpu_red(t.cpu.1);
+    ui.set_gpu_orange(t.gpu.0);
+    ui.set_gpu_red(t.gpu.1);
+    ui.set_ssd_orange(t.ssd.0);
+    ui.set_ssd_red(t.ssd.1);
+}
+
+/// Saves temps.conf (not in a preview).
+fn save_temp_limits(ui: &AppWindow, t: &hw::TempLimits, persist: bool) {
+    if persist && let Err(e) = hw::save_temp_limits(t) {
+        ui.set_status(format!("Couldn't save the temperature colours: {e}").into());
+    }
+}
+
 fn show_info(ui: &AppWindow) {
     let i = sysinfo::gather();
     ui.set_hostname(i.hostname.into());
@@ -430,6 +446,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         show_charge_status(&ui);
     }
     ui.set_fan_mode(hw::fan_mode().unwrap_or(0) as i32);
+    show_temp_limits(&ui, &hw::load_temp_limits());
     show_info(&ui);
     ui.set_update_command(update::UPDATE_COMMAND.into());
     ui.set_update_has_terminal(update::session_terminal().is_some());
@@ -657,6 +674,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    // ---- temperature colours ----
+    {
+        let w = weak.clone();
+        ui.on_temp_limits_changed(move || {
+            let ui = w.unwrap();
+            let t = hw::TempLimits {
+                cpu: (ui.get_cpu_orange(), ui.get_cpu_red()),
+                gpu: (ui.get_gpu_orange(), ui.get_gpu_red()),
+                ssd: (ui.get_ssd_orange(), ui.get_ssd_red()),
+            };
+            save_temp_limits(&ui, &t, persist);
+        });
+    }
+    {
+        let w = weak.clone();
+        ui.on_temp_limits_default(move || {
+            let ui = w.unwrap();
+            let t = hw::TempLimits::default();
+            show_temp_limits(&ui, &t);
+            save_temp_limits(&ui, &t, persist);
+        });
+    }
+
     // ---- update notice ----
     {
         let (w, u) = (weak.clone(), updates.clone());
@@ -848,10 +888,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ui.set_ssd_temp(temps.iter().copied().fold(0.0, f32::max));
                 ui.set_ssd_temps(sysinfo::ssd_temps_text(&temps).into());
             }
-            if ui.window().is_visible() && ui.get_page() == 1 {
-                if let Ok(st) = u.try_lock() {
-                    ui.set_update_checked(update::checked_text(&st, update::now()).into());
-                }
+            if ui.window().is_visible() && ui.get_page() == 1 && let Ok(st) = u.try_lock() {
+                ui.set_update_checked(update::checked_text(&st, update::now()).into());
             }
             // From sysfs, not the sliders, so a change made in KDE's settings shows too.
             if persist && ui.window().is_visible() && ui.get_page() == 3 {

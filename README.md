@@ -118,6 +118,7 @@ The same four pages as NIMO's Windows Control Center, in the same look:
 
 - **Dashboard:** CPU and GPU frequency dials, temperatures and usage; battery, memory, storage and SSD temperature. Quick switches for speaker mute, touchpad, Windows key, PrtScrn key and Function key.
 - **System Information:** model, CPU, GPU, mainboard, display panel, audio, network, OS, memory, storage and battery, with live CPU, GPU and SSD temperatures.
+- **Temperature colours:** the CPU, GPU and SSD temperatures turn orange, then red, when they run hot. The gear on the Dashboard or System Information sets where (defaults: CPU and GPU 90 / 98 °C, SSD 70 / 80 °C).
 - **Lighting Setting:**
   - The full keyboard, number pad included, glowing in its zone colours. Click a key to paint its zone, or a light-bar button to paint that bar.
   - All 9 firmware effects (Always, Breath, Rainbow, Wave, Cycle, Twinkle, Ripple, Reactive, Rainbow ripple), previewed live.
