@@ -271,6 +271,8 @@ component NeedleGauge inherits Rectangle {
 component Thermometer inherits Rectangle {
     in property <float> value;   // °C
     in property <string> caption;   // shown before the reading, e.g. "SSD"
+    in property <float> hot: 1000;  // above this (as shown, rounded) it turns orange
+    property <bool> is-hot: Math.round(value) > hot;
     property <float> frac: Math.max(0.05, Math.min(1, value / 100));
     property <length> tube: Math.max(60px, self.height - 34px);
     min-width: 60px;
@@ -283,14 +285,14 @@ component Thermometer inherits Rectangle {
         height: tube * 0.8;
         border-radius: 9px;
         border-width: 2px;
-        border-color: Theme.accent;
+        border-color: is-hot ? #ff8a1f : Theme.accent;
         Rectangle {
             x: 5px;
             width: 8px;
             y: parent.height - self.height - 4px;
             height: (parent.height - 8px) * frac;
             border-radius: 4px;
-            background: @linear-gradient(0deg, Theme.accent 0%, #b5ff3a 100%);
+            background: is-hot ? @linear-gradient(0deg, #ff8a1f 0%, #ffc43a 100%) : @linear-gradient(0deg, Theme.accent 0%, #b5ff3a 100%);
             animate height { duration: 400ms; }
         }
     }
@@ -301,7 +303,7 @@ component Thermometer inherits Rectangle {
         height: 26px;
         border-radius: 13px;
         border-width: 3px;
-        border-color: Theme.accent;
+        border-color: is-hot ? #ff8a1f : Theme.accent;
         background: Theme.bg;
     }
     Text {
@@ -1005,7 +1007,7 @@ export component AppWindow inherits Window {
                                 Ring { value: battery; caption: "Battery"; min-width: 90px; }
                                 Ring { value: memory; caption: "Memory"; min-width: 90px; }
                                 Ring { value: storage; caption: "Storage"; min-width: 90px; }
-                                Thermometer { value: ssd-temp; caption: "SSD"; min-width: 80px; }
+                                Thermometer { value: ssd-temp; caption: "SSD"; hot: 70; min-width: 80px; }
                             }
                         }
                     }
@@ -1147,7 +1149,7 @@ export component AppWindow inherits Window {
                                     max-width: 260px;
                                     border-radius: 3px;
                                     background: #6d7577;
-                                    Rectangle { x: 0; width: parent.width * Math.min(1, ssd-temp / 100); border-radius: 3px; background: #23b43c; }
+                                    Rectangle { x: 0; width: parent.width * Math.min(1, ssd-temp / 100); border-radius: 3px; background: Math.round(ssd-temp) > 70 ? #ff8a1f : #23b43c; }
                                 }
                             }
                         }
