@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 (2026-11-29)
+
+- **SSD temperature.** System Information has a new SSD Temperature row, next to Storage, and the Dashboard's Overview has an SSD thermometer. With two drives, System Information lists both and the Dashboard shows the hotter one. The drive is only asked for its temperature while one of those two pages is on screen (not from the tray, another page, or a minimized window on X11), because each reading wakes it up.
+- **Temperatures turn orange, then red, when they run hot**: the Dashboard's CPU, GPU and SSD thermometers and the System Information bars. The gear at the top right of either page sets where, for each of the three, from 30 to 110 °C. The defaults are orange above 90 °C and red above 98 °C for the CPU and GPU (the chip slows itself down at about 100 °C), and orange above 70 °C and red above 80 °C for the SSD. They're saved in `temps.conf`.
+- System Information's rows moved a little to make room: Storage sits beside SSD Temperature, Network card beside Display, and Audio card has a row of its own.
+- New Dashboard and System Information screenshots in the README.
+- Not yet tested on the laptop: the temperature colours being kept after the app restarts.
+
 ## 1.4.1 (2026-11-28)
 
 - **The keyboard lights up again after sleep.** It used to come back dark until you opened the app and turned the light on again: the driver sent the fan mode again on wake but not the lighting, and the app only re-applies it at login. The driver now sends the last lighting it set (colours or effect, brightness, speed, light bars, and the keyboard's sleep timer) once the laptop has woken, whether or not the app is running. Until something has been set since the driver loaded, it leaves the keyboard alone.
