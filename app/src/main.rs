@@ -289,9 +289,36 @@ fn skip_update(ui: &AppWindow, updates: &Updates, persist: bool) {
     change_update(ui, updates, persist, |s| s.skipped = s.latest.clone());
 }
 
+/// Show the window, maximised when its normal size doesn't fit the screen: 1440 x 900
+/// is taller than a 2560 x 1600 screen at 200 % scaling (1280 x 800 with a panel and a
+/// title bar). The window manager keeps a maximised window inside the panels, and the
+/// pages scroll when there's less room than they need.
+fn show_window(ui: &AppWindow) -> Result<(), slint::PlatformError> {
+    use slint::winit_030::WinitWindowAccessor;
+    ui.show()?;
+    let w = ui.as_weak();
+    let _ = slint::spawn_local(async move {
+        let Some(ui) = w.upgrade() else { return };
+        let Ok(win) = ui.window().winit_window().await else { return };
+        // Wayland only knows which screen the window is on once it has drawn a frame.
+        slint::Timer::single_shot(Duration::from_millis(250), move || {
+            let Some(screen) = win.current_monitor().or_else(|| win.primary_monitor()).or_else(|| win.available_monitors().next())
+            else {
+                return;
+            };
+            let (window, screen) = (win.outer_size(), screen.size());
+            // Leave a tenth of the height for the panel and the title bar.
+            if window.width > screen.width || window.height * 10 > screen.height * 9 {
+                win.set_maximized(true);
+            }
+        });
+    });
+    Ok(())
+}
+
 /// Show the window with the update panel (the notification's and the tray's "Update…").
 fn open_update_panel(ui: &AppWindow) {
-    let _ = ui.show();
+    let _ = show_window(ui);
     // Give a window that was hidden a moment to map before the popup.
     let w = ui.as_weak();
     slint::Timer::single_shot(Duration::from_millis(300), move || {
@@ -320,7 +347,7 @@ fn check_for_update(weak: slint::Weak<AppWindow>, updates: Updates, url: String,
                 let u = u.clone();
                 let _ = w.upgrade_in_event_loop(move |ui| match c {
                     update::Choice::Open => {
-                        let _ = ui.show();
+                        let _ = show_window(&ui);
                     }
                     update::Choice::Update => open_update_panel(&ui),
                     update::Choice::Skip => skip_update(&ui, &u, true),
@@ -377,7 +404,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             single::Request::Activate => {
                 check_now.store(true, Ordering::Relaxed);
                 let _ = w.upgrade_in_event_loop(|ui| {
-                    let _ = ui.show();
+                    let _ = show_window(&ui);
                 });
             }
             single::Request::Quit => {
@@ -730,7 +757,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         move |action: tray::Action| match action {
             tray::Action::Open => {
                 let _ = w.upgrade_in_event_loop(|ui| {
-                    let _ = ui.show();
+                    let _ = show_window(&ui);
                 });
             }
             tray::Action::Update => {
@@ -926,7 +953,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     timer.start(slint::TimerMode::Repeated, Duration::from_secs(2), refresh);
 
     if !tray_only || tray.is_none() {
-        ui.show()?;
+        show_window(&ui)?;
     }
     slint::run_event_loop_until_quit()?;
     Ok(())

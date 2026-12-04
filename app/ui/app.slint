@@ -3,7 +3,7 @@
 // look, plus a few extras. Logic is in src/main.rs; everything here scales with
 // the window.
 
-import { ComboBox, LineEdit, Slider } from "std-widgets.slint";
+import { ComboBox, LineEdit, ScrollView, Slider } from "std-widgets.slint";
 
 export struct KeyCap {
     x: float,     // Control Center key-map units (keyboard is 1371 x 500)
@@ -819,8 +819,10 @@ export component AppWindow inherits Window {
     icon: @image-url("icon.svg");
     preferred-width: 1440px;
     preferred-height: 900px;
-    min-width: 1120px;
-    min-height: 760px;
+    // Small enough to fit a 1280 x 800 desktop (2560 x 1600 at 200 % scaling) with a
+    // panel and title bar; below the pages' smallest size they scroll instead of squashing.
+    min-width: 860px;
+    min-height: 480px;
     background: Theme.bg;
     default-font-size: 15px;
 
@@ -942,737 +944,749 @@ export component AppWindow inherits Window {
         update-popup.show();
     }
 
-    HorizontalLayout {
-        // ---- sidebar ----
-        Rectangle {
-            width: 300px;
-            background: Theme.sidebar;
-            VerticalLayout {
-                padding-top: 70px;
-                spacing: 6px;
+    // Below this size (or the page's own minimum, if larger) the window scrolls.
+    property <length> content-min-width: 1120px;
+    property <length> content-min-height: 760px;
+
+    scroll := ScrollView {
+        // Mouse drags belong to the sliders and the keyboard, not to scrolling.
+        mouse-drag-pan-enabled: false;
+        content-width: max(self.visible-width, content-min-width, content.min-width);
+        content-height: max(self.visible-height, content-min-height, content.min-height);
+        content := HorizontalLayout {
+            width: scroll.content-width;
+            height: scroll.content-height;
+            // ---- sidebar ----
+            Rectangle {
+                width: 300px;
+                background: Theme.sidebar;
                 VerticalLayout {
-                    padding-bottom: 70px;
-                    spacing: 8px;
-                    Text {
-                        text: "Control Center";
-                        color: Theme.text;
-                        font-size: 30px;
-                        horizontal-alignment: center;
-                    }
-                    Text {
-                        text: "Version:  " + version;
-                        color: Theme.muted;
-                        font-size: 15px;
-                        horizontal-alignment: center;
-                    }
-                    if update-version != "": Text {
-                        text: "Update to " + update-version + " available";
-                        color: Theme.accent;
-                        font-size: 14px;
-                        horizontal-alignment: center;
-                        TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { update-popup.show(); }
-                        }
-                    }
-                }
-                NavButton {
-                    text: "Dashboard";
-                    icon: @image-url("icons/dashboard.svg");
-                    selected: page == 0;
-                    clicked => { page = 0; }
-                }
-                NavButton {
-                    text: "System Information";
-                    icon: @image-url("icons/sysinfo.svg");
-                    selected: page == 1;
-                    clicked => { page = 1; }
-                }
-                NavButton {
-                    text: "Lighting Setting";
-                    icon: @image-url("icons/lighting.svg");
-                    selected: page == 2;
-                    clicked => { page = 2; }
-                }
-                NavButton {
-                    text: "Power Mode";
-                    icon: @image-url("icons/power.svg");
-                    selected: page == 3;
-                    clicked => { page = 3; }
-                }
-                Rectangle { vertical-stretch: 1; }
-                Text {
-                    text: driver-ok ? "● nimo-wmi driver connected" : "● nimo-wmi driver not loaded";
-                    color: driver-ok ? #2be3a0 : #ff5c6c;
-                    font-size: 12px;
-                    horizontal-alignment: center;
-                }
-                Rectangle { height: 18px; }
-            }
-        }
-
-        // ---- page ----
-        Rectangle {
-            horizontal-stretch: 1;
-            background: Theme.page;
-            VerticalLayout {
-                padding: 40px;
-                padding-top: 34px;
-                padding-bottom: 16px;
-                spacing: 16px;
-
-                if !driver-ok: Rectangle {
-                    height: 44px;
-                    border-radius: 10px;
-                    background: #3a1a20;
-                    Text {
-                        text: "The nimo-wmi driver isn't loaded, so most controls won't work. Run install.sh, then reboot.";
-                        color: #ffd4d8;
-                    }
-                }
-
-                if update-shown: Rectangle {
-                    height: 52px;
-                    border-radius: 10px;
-                    background: #0d3336;
-                    border-width: 1px;
-                    border-color: Theme.accent-dim;
-                    HorizontalLayout {
-                        padding-left: 18px;
-                        padding-right: 10px;
-                        padding-top: 8px;
-                        padding-bottom: 8px;
-                        spacing: 12px;
+                    padding-top: 70px;
+                    spacing: 6px;
+                    VerticalLayout {
+                        padding-bottom: 70px;
+                        spacing: 8px;
                         Text {
-                            text: "NIMO Control Center " + update-version + " is available";
+                            text: "Control Center";
                             color: Theme.text;
-                            font-size: 16px;
-                            font-weight: 700;
-                            vertical-alignment: center;
+                            font-size: 30px;
+                            horizontal-alignment: center;
                         }
                         Text {
-                            text: update-first-note;
+                            text: "Version:  " + version;
                             color: Theme.muted;
+                            font-size: 15px;
+                            horizontal-alignment: center;
+                        }
+                        if update-version != "": Text {
+                            text: "Update to " + update-version + " available";
+                            color: Theme.accent;
                             font-size: 14px;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                            overflow: elide;
-                        }
-                        PillButton {
-                            text: "Update…";
-                            min-height: 36px;
-                            selected: true;
-                            clicked => { update-popup.show(); }
-                        }
-                        PillButton {
-                            text: "Skip this version";
-                            min-height: 36px;
-                            min-width: 160px;
-                            clicked => { update-skip(); }
-                        }
-                        Rectangle {
-                            width: 32px;
-                            height: 32px;
-                            y: (parent.height - self.height) / 2;
-                            border-radius: 16px;
-                            background: close-touch.has-hover ? #ffffff14 : transparent;
-                            Text { text: "✕"; color: Theme.muted; font-size: 15px; }
-                            close-touch := TouchArea {
-                                clicked => { update-dismissed = update-version; }
+                            horizontal-alignment: center;
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { update-popup.show(); }
                             }
                         }
                     }
-                }
-
-                // ===== Dashboard =====
-                if page == 0: VerticalLayout {
-                    vertical-stretch: 1;
-                    spacing: 24px;
-                    HorizontalLayout {
-                        vertical-stretch: 1;
-                        preferred-height: 2000px;
-                        min-height: 300px;
-                        spacing: 50px;
-                        VerticalLayout {
-                            spacing: 18px;
-                            SectionHeader {
-                                icon: @image-url("icons/cpu.svg");
-                                title: "CPU";
-                                subtitle: cpu-name;
-                            }
-                            HorizontalLayout {
-                                vertical-stretch: 1;
-                                spacing: 10px;
-                                NeedleGauge { value: cpu-mhz; caption: "Frequency"; }
-                                Thermometer { value: cpu-temp; orange: cpu-orange; red: cpu-red; }
-                                Ring { value: cpu-usage; caption: "Usage"; }
-                            }
-                        }
-                        VerticalLayout {
-                            spacing: 18px;
-                            HorizontalLayout {
-                                spacing: 8px;
-                                SectionHeader {
-                                    icon: @image-url("icons/overview.svg");
-                                    title: "Overview";
-                                }
-                                IconButton {
-                                    icon: @image-url("icons/gear.svg");
-                                    y: (parent.height - self.height) / 2;
-                                    clicked => { temps-popup.show(); }
-                                }
-                            }
-                            HorizontalLayout {
-                                vertical-stretch: 1;
-                                spacing: 10px;
-                                // Narrower than the default, so the SSD fits beside them at the smallest window size.
-                                Ring { value: battery; caption: "Battery"; min-width: 90px; }
-                                Ring { value: memory; caption: "Memory"; min-width: 90px; }
-                                Ring { value: storage; caption: "Storage"; min-width: 90px; }
-                                Thermometer { value: ssd-temp; caption: "SSD"; orange: ssd-orange; red: ssd-red; min-width: 80px; }
-                            }
-                        }
+                    NavButton {
+                        text: "Dashboard";
+                        icon: @image-url("icons/dashboard.svg");
+                        selected: page == 0;
+                        clicked => { page = 0; }
                     }
-                    HorizontalLayout {
-                        vertical-stretch: 1;
-                        preferred-height: 2000px;
-                        min-height: 300px;
-                        spacing: 50px;
-                        VerticalLayout {
-                            spacing: 18px;
-                            SectionHeader {
-                                icon: @image-url("icons/gpu.svg");
-                                title: "GPU";
-                                subtitle: gpu-name;
-                            }
-                            HorizontalLayout {
-                                vertical-stretch: 1;
-                                spacing: 10px;
-                                NeedleGauge { value: gpu-mhz; maximum: 3000; caption: "Frequency"; }
-                                Thermometer { value: gpu-temp; orange: gpu-orange; red: gpu-red; }
-                                Ring { value: gpu-usage; caption: "Usage"; }
-                            }
-                        }
-                        VerticalLayout {
-                            spacing: 8px;
-                            SectionHeader {
-                                icon: @image-url("icons/sliders.svg");
-                                title: "Quick setting";
-                            }
-                            HorizontalLayout {
-                                height: 40px;
-                                Text { text: "Items"; color: Theme.accent; font-size: 18px; horizontal-stretch: 1; vertical-alignment: center; }
-                                Text { text: "Setting"; color: Theme.accent; font-size: 18px; width: 110px; vertical-alignment: center; }
-                            }
-                            QuickRow {
-                                text: "Speaker mute";
-                                checked <=> speaker-mute;
-                                toggled(v) => { set-speaker-mute(v); }
-                            }
-                            QuickRow {
-                                text: "Touch pad";
-                                checked <=> touchpad;
-                                toggled(v) => { set-touchpad(v); }
-                            }
-                            QuickRow {
-                                text: "Windows key";
-                                checked <=> win-key;
-                                toggled(v) => { set-key(0, v); }
-                            }
-                            QuickRow {
-                                text: "PrtScrn key";
-                                checked <=> prtsc-key;
-                                toggled(v) => { set-key(2, v); }
-                            }
-                            QuickRow {
-                                text: "Function key";
-                                checked <=> fn-key;
-                                toggled(v) => { set-key(1, v); }
-                            }
-                            Rectangle { vertical-stretch: 1; }
-                        }
+                    NavButton {
+                        text: "System Information";
+                        icon: @image-url("icons/sysinfo.svg");
+                        selected: page == 1;
+                        clicked => { page = 1; }
                     }
-                }
-
-                // ===== System Information =====
-                if page == 1: VerticalLayout {
-                    vertical-stretch: 1;
-                    spacing: 26px;
-                    HorizontalLayout {
-                        spacing: 26px;
-                        height: 70px;
-                        Image {
-                            source: @image-url("icons/laptop.svg");
-                            width: 90px;
-                            height: 56px;
-                            y: (parent.height - self.height) / 2;
-                        }
-                        Text {
-                            text: hostname;
-                            color: Theme.text;
-                            font-size: 26px;
-                            font-weight: 700;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                        }
-                        IconButton {
-                            icon: @image-url("icons/gear.svg");
-                            y: (parent.height - self.height) / 2;
-                            clicked => { temps-popup.show(); }
-                        }
+                    NavButton {
+                        text: "Lighting Setting";
+                        icon: @image-url("icons/lighting.svg");
+                        selected: page == 2;
+                        clicked => { page = 2; }
                     }
-                    GridLayout {
-                        spacing-horizontal: 30px;
-                        spacing-vertical: 30px;
-                        Row {
-                            Text { text: "Computer model"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: model; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
-                            Text { text: "Operation system"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: os; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
-                        }
-                        Row {
-                            Text { text: "CPU"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: cpu-name; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; }
-                            Text { text: "CPU Temperature"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            HorizontalLayout {
-                                spacing: 10px;
-                                Text { text: Math.round(cpu-temp) + "°C"; color: Theme.text; font-size: 17px; vertical-alignment: center; width: 60px; }
-                                Rectangle {
-                                    height: 6px;
-                                    y: (parent.height - self.height) / 2;
-                                    max-width: 260px;
-                                    border-radius: 3px;
-                                    background: #6d7577;
-                                    Rectangle { x: 0; width: parent.width * Math.min(1, cpu-temp / 100); border-radius: 3px; background: temp-colour(cpu-temp, cpu-orange, cpu-red); }
-                                }
-                            }
-                        }
-                        Row {
-                            Text { text: "GPU"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: gpu-name; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; }
-                            Text { text: "GPU Temperature"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            HorizontalLayout {
-                                spacing: 10px;
-                                Text { text: Math.round(gpu-temp) + "°C"; color: Theme.text; font-size: 17px; vertical-alignment: center; width: 60px; }
-                                Rectangle {
-                                    height: 6px;
-                                    y: (parent.height - self.height) / 2;
-                                    max-width: 260px;
-                                    border-radius: 3px;
-                                    background: #6d7577;
-                                    Rectangle { x: 0; width: parent.width * Math.min(1, gpu-temp / 100); border-radius: 3px; background: temp-colour(gpu-temp, gpu-orange, gpu-red); }
-                                }
-                            }
-                        }
-                        Row {
-                            Text { text: "Storage"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: storage-size; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: "SSD Temperature"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            HorizontalLayout {
-                                spacing: 10px;
-                                Text { text: ssd-temps; color: Theme.text; font-size: 17px; vertical-alignment: center; min-width: 60px; }
-                                Rectangle {
-                                    height: 6px;
-                                    y: (parent.height - self.height) / 2;
-                                    max-width: 260px;
-                                    border-radius: 3px;
-                                    background: #6d7577;
-                                    Rectangle { x: 0; width: parent.width * Math.min(1, ssd-temp / 100); border-radius: 3px; background: temp-colour(ssd-temp, ssd-orange, ssd-red); }
-                                }
-                            }
-                        }
-                        Row {
-                            Text { text: "Mainboard"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: board; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: "Memory"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: memory-size; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                        }
-                        Row {
-                            Text { text: "Display"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: display; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: "Network card"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: network; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; }
-                        }
-                        Row {
-                            Text { text: "Audio card"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: audio; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; colspan: 3; }
-                        }
-                        Row {
-                            Text { text: "Battery capacity"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: battery-capacity; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: "Battery level"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                            Text { text: battery-level; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                        }
-                    }
-                    HorizontalLayout {
-                        spacing: 24px;
-                        Text { text: "Check for updates"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
-                        Toggle {
-                            width: 110px;
-                            checked <=> update-check;
-                            toggled(v) => { update-toggled(v); }
-                        }
-                        Text {
-                            text: update-checked;
-                            color: Theme.muted;
-                            font-size: 14px;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                            overflow: elide;
-                        }
+                    NavButton {
+                        text: "Power Mode";
+                        icon: @image-url("icons/power.svg");
+                        selected: page == 3;
+                        clicked => { page = 3; }
                     }
                     Rectangle { vertical-stretch: 1; }
-                }
-
-                // ===== Lighting Setting =====
-                if page == 2: VerticalLayout {
-                    vertical-stretch: 1;
-                    spacing: 14px;
-                    HorizontalLayout {
-                        spacing: 12px;
-                        PillButton {
-                            text: "Light bar Left";
-                            icon: @image-url("icons/lightbar.svg");
-                            has-icon: true;
-                            min-height: 42px;
-                            width: 230px;
-                            selected: selected-zone == 4;
-                            glow: bars[0];
-                            icon-colour: light-on ? bars[0] : Theme.muted;
-                            clicked => { paint-target(4); }
-                        }
-                        Rectangle { horizontal-stretch: 1; }
-                        for name[i] in ["Rainbow", "Ocean", "Sunset", "Forest", "White"]: PillButton {
-                            text: name;
-                            min-height: 42px;
-                            min-width: 86px;
-                            selected: preset == i;
-                            clicked => { set-preset(i); }
-                        }
-                        Rectangle { horizontal-stretch: 1; }
-                        PillButton {
-                            text: "Light bar Right";
-                            icon: @image-url("icons/lightbar.svg");
-                            has-icon: true;
-                            min-height: 42px;
-                            width: 230px;
-                            selected: selected-zone == 5;
-                            glow: bars[1];
-                            icon-colour: light-on ? bars[1] : Theme.muted;
-                            clicked => { paint-target(5); }
-                        }
-                    }
-                    KeyboardView {
-                        vertical-stretch: 3;
-                        keys: keys;
-                        zones: zones;
-                        lit: light-on;
-                        brightness: brightness;
-                        effect: effect;
-                        speed: speed;
-                        selected: effect == 0 ? selected-zone : -2;
-                        animate-preview: page == 2;
-                        key-clicked(z) => { paint-target(z); }
-                    }
-                    HorizontalLayout {
-                        spacing: 12px;
-                        Text {
-                            text: "My presets";
-                            color: Theme.accent;
-                            font-size: 16px;
-                            vertical-alignment: center;
-                        }
-                        for name[i] in user-presets: UserPresetChip {
-                            text: name;
-                            selected: user-preset == i;
-                            clicked => { apply-user-preset(i); }
-                            deleted => { delete-user-preset(i); }
-                        }
-                        Text {
-                            horizontal-stretch: 1;
-                            text: effect == 5 || effect == 6 || effect == 8 ? "This effect lights the keys you press, so the keyboard looks dark until you type."
-                                : user-presets.length == 0 ? "Changes apply as you make them. Like a look? Save it as a preset."
-                                : "";
-                            color: Theme.muted;
-                            font-size: 13px;
-                            wrap: word-wrap;
-                            vertical-alignment: center;
-                        }
-                        PillButton { text: "Default"; width: 150px; clicked => { lighting-default(); } }
-                        PillButton {
-                            text: "Save as preset";
-                            width: 180px;
-                            clicked => { save-popup.show(); }
-                        }
-                    }
-                    HorizontalLayout {
-                        spacing: 50px;
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 10px;
-                            SectionHeader { icon: @image-url("icons/sun.svg"); title: "Backlight Control"; }
-                            HorizontalLayout {
-                                height: 46px;
-                                Text { text: "Keyboard light"; color: Theme.text; font-size: 17px; width: 200px; vertical-alignment: center; }
-                                Toggle {
-                                    checked <=> light-on;
-                                    toggled(v) => { set-light-on(v); }
-                                }
-                            }
-                            HorizontalLayout {
-                                height: 46px;
-                                Text { text: "Brightness"; color: Theme.text; font-size: 17px; width: 200px; vertical-alignment: center; }
-                                Slider {
-                                    minimum: 1;
-                                    maximum: 10;
-                                    value: brightness;
-                                    released(v) => {
-                                        brightness = Math.round(v);
-                                        set-brightness(brightness);
-                                    }
-                                }
-                            }
-                            HorizontalLayout {
-                                height: 46px;
-                                Text { text: "Speed"; color: Theme.text; font-size: 17px; width: 200px; vertical-alignment: center; }
-                                Slider {
-                                    minimum: 1;
-                                    maximum: 10;
-                                    value: speed;
-                                    enabled: effect != 0;
-                                    released(v) => {
-                                        speed = Math.round(v);
-                                        set-speed(speed);
-                                    }
-                                }
-                            }
-                            HorizontalLayout {
-                                height: 46px;
-                                Text { text: "Keyboard sleep time"; color: Theme.text; font-size: 17px; width: 200px; vertical-alignment: center; }
-                                ComboBox {
-                                    model: ["1 minute", "5 minutes", "10 minutes", "15 minutes", "20 minutes", "30 minutes", "1 hour", "2 hours", "Never"];
-                                    current-index <=> sleep-index;
-                                    selected => { set-sleep(self.current-index); }
-                                }
-                            }
-                            Rectangle { vertical-stretch: 1; }
-                        }
-                        VerticalLayout {
-                            horizontal-stretch: 1.4;
-                            spacing: 10px;
-                            SectionHeader { icon: @image-url("icons/effect.svg"); title: "Effect Setting"; }
-                            HorizontalLayout {
-                                spacing: 28px;
-                                VerticalLayout {
-                                    spacing: 10px;
-                                    ColourWheel {
-                                        vertical-stretch: 1;
-                                        colour: current-colour;
-                                        picked(c) => {
-                                            current-colour = c;
-                                            set-colour(c);
-                                        }
-                                    }
-                                    HorizontalLayout {
-                                        spacing: 6px;
-                                        alignment: center;
-                                        r := RgbBox { text: current-colour.red; accepted => { rgb-entered(r.text, g.text, b.text); } }
-                                        g := RgbBox { text: current-colour.green; accepted => { rgb-entered(r.text, g.text, b.text); } }
-                                        b := RgbBox { text: current-colour.blue; accepted => { rgb-entered(r.text, g.text, b.text); } }
-                                    }
-                                }
-                                GridLayout {
-                                    horizontal-stretch: 1;
-                                    spacing: 14px;
-                                    Row {
-                                        PillButton { text: "Always"; selected: effect == 0; clicked => { set-effect(0); } }
-                                        PillButton { text: "Breath"; selected: effect == 3; clicked => { set-effect(3); } }
-                                        PillButton { text: "Rainbow"; selected: effect == 7; clicked => { set-effect(7); } }
-                                    }
-                                    Row {
-                                        PillButton { text: "Ripple"; selected: effect == 6; clicked => { set-effect(6); } }
-                                        PillButton { text: "Cycle"; selected: effect == 4; clicked => { set-effect(4); } }
-                                        PillButton { text: "Twinkle"; selected: effect == 1; clicked => { set-effect(1); } }
-                                    }
-                                    Row {
-                                        PillButton { text: "Wave"; selected: effect == 2; clicked => { set-effect(2); } }
-                                        PillButton { text: "Reactive"; selected: effect == 5; clicked => { set-effect(5); } }
-                                        PillButton { text: "Rainbow ripple"; font-size: 13px; selected: effect == 8; clicked => { set-effect(8); } }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // ===== Power Mode =====
-                if page == 3: VerticalLayout {
-                    vertical-stretch: 1;
-                    spacing: 14px;
-                    SectionHeader { icon: @image-url("icons/fan-outline.svg"); title: "Fan"; }
-                    HorizontalLayout {
-                        vertical-stretch: 1;
-                        spacing: 20px;
-                        FanDial { rpm: fan1; caption: "Fan 1"; }
-                        VerticalLayout {
-                            alignment: center;
-                            spacing: 12px;
-                            SpeedCard { title: "Fan 1 rotating speed"; rpm: fan1; }
-                            SpeedCard { title: "Fan 2 rotating speed"; rpm: fan2; }
-                        }
-                        FanDial { rpm: fan2; caption: "Fan 2"; }
-                    }
-                    HorizontalLayout {
-                        spacing: 16px;
-                        padding-left: 6px;
-                        Text {
-                            text: "Fan speed";
-                            color: Theme.text;
-                            font-size: 17px;
-                            vertical-alignment: center;
-                        }
-                        PillButton {
-                            text: "Auto";
-                            min-height: 40px;
-                            min-width: 100px;
-                            selected: fan-mode == 0;
-                            clicked => { set-fan-mode(0); }
-                        }
-                        PillButton {
-                            text: "Max (fan 1)";
-                            min-height: 40px;
-                            min-width: 100px;
-                            selected: fan-mode == 1;
-                            clicked => { set-fan-mode(1); }
-                        }
-                        Text {
-                            horizontal-stretch: 1;
-                            text: "The snowflake key boosts the fans by itself; the app can't see that.";
-                            color: Theme.muted;
-                            font-size: 13px;
-                            vertical-alignment: center;
-                            wrap: word-wrap;
-                        }
-                    }
-                    SectionHeader { icon: @image-url("icons/mode.svg"); title: "Mode"; }
-                    HorizontalLayout {
-                        spacing: 60px;
-                        padding-left: 60px;
-                        padding-right: 60px;
-                        PillButton {
-                            text: "Quiet";
-                            min-height: 56px;
-                            horizontal-stretch: 1;
-                            selected: profile == 0;
-                            clicked => { set-profile(0); }
-                        }
-                        PillButton {
-                            text: "Balanced";
-                            min-height: 56px;
-                            horizontal-stretch: 1;
-                            selected: profile == 1;
-                            clicked => { set-profile(1); }
-                        }
-                        PillButton {
-                            text: "High Performance";
-                            min-height: 56px;
-                            horizontal-stretch: 1;
-                            selected: profile == 2;
-                            clicked => { set-profile(2); }
-                        }
-                    }
                     Text {
-                        text: profile == 0 ? "Quiet: about 55 W sustained on AC, quietest fans."
-                            : profile == 1 ? "Balanced: about 90 W sustained on AC."
-                            : "High Performance: about 132 W sustained on AC (battery above 50 %). On battery every mode is limited to about 30 W.";
-                        color: Theme.muted;
-                        font-size: 13px;
+                        text: driver-ok ? "● nimo-wmi driver connected" : "● nimo-wmi driver not loaded";
+                        color: driver-ok ? #2be3a0 : #ff5c6c;
+                        font-size: 12px;
                         horizontal-alignment: center;
                     }
-                    SectionHeader {
-                        icon: @image-url("icons/battery.svg");
-                        title: "Battery charge limit";
-                        subtitle: charge-status;
-                        subtitle-muted: true;
+                    Rectangle { height: 18px; }
+                }
+            }
+
+            // ---- page ----
+            Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.page;
+                VerticalLayout {
+                    padding: 40px;
+                    padding-top: 34px;
+                    padding-bottom: 16px;
+                    spacing: 16px;
+
+                    if !driver-ok: Rectangle {
+                        height: 44px;
+                        border-radius: 10px;
+                        background: #3a1a20;
+                        Text {
+                            text: "The nimo-wmi driver isn't loaded, so most controls won't work. Run install.sh, then reboot.";
+                            color: #ffd4d8;
+                        }
                     }
-                    VerticalLayout {
-                        spacing: 8px;
+
+                    if update-shown: Rectangle {
+                        height: 52px;
+                        border-radius: 10px;
+                        background: #0d3336;
+                        border-width: 1px;
+                        border-color: Theme.accent-dim;
                         HorizontalLayout {
-                            spacing: 24px;
-                            padding-left: 6px;
-                            Toggle {
-                                width: 110px;
-                                checked <=> limit-charge;
-                                toggled(v) => { set-charge-limit(v, charge-limit); }
-                            }
+                            padding-left: 18px;
+                            padding-right: 10px;
+                            padding-top: 8px;
+                            padding-bottom: 8px;
+                            spacing: 12px;
                             Text {
-                                text: limit-charge ? "Stop charging at " + charge-limit + " %" : "Charging to 100 %";
+                                text: "NIMO Control Center " + update-version + " is available";
                                 color: Theme.text;
-                                font-size: 17px;
+                                font-size: 16px;
+                                font-weight: 700;
                                 vertical-alignment: center;
-                                width: 290px;
                             }
-                            Slider {
+                            Text {
+                                text: update-first-note;
+                                color: Theme.muted;
+                                font-size: 14px;
+                                vertical-alignment: center;
                                 horizontal-stretch: 1;
-                                enabled: limit-charge;
-                                minimum: 50;
-                                maximum: 95;
-                                value: charge-limit;
-                                released(v) => {
-                                    charge-limit = Math.round(v / 5) * 5;
-                                    set-charge-limit(true, charge-limit);
+                                overflow: elide;
+                            }
+                            PillButton {
+                                text: "Update…";
+                                min-height: 36px;
+                                selected: true;
+                                clicked => { update-popup.show(); }
+                            }
+                            PillButton {
+                                text: "Skip this version";
+                                min-height: 36px;
+                                min-width: 160px;
+                                clicked => { update-skip(); }
+                            }
+                            Rectangle {
+                                width: 32px;
+                                height: 32px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 16px;
+                                background: close-touch.has-hover ? #ffffff14 : transparent;
+                                Text { text: "✕"; color: Theme.muted; font-size: 15px; }
+                                close-touch := TouchArea {
+                                    clicked => { update-dismissed = update-version; }
                                 }
                             }
                         }
-                        // Optional, only with a limit; runs up to 5 % below it.
+                    }
+
+                    // ===== Dashboard =====
+                    if page == 0: VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 24px;
+                        HorizontalLayout {
+                            vertical-stretch: 1;
+                            preferred-height: 2000px;
+                            min-height: 300px;
+                            spacing: 50px;
+                            VerticalLayout {
+                                spacing: 18px;
+                                SectionHeader {
+                                    icon: @image-url("icons/cpu.svg");
+                                    title: "CPU";
+                                    subtitle: cpu-name;
+                                }
+                                HorizontalLayout {
+                                    vertical-stretch: 1;
+                                    spacing: 10px;
+                                    NeedleGauge { value: cpu-mhz; caption: "Frequency"; }
+                                    Thermometer { value: cpu-temp; orange: cpu-orange; red: cpu-red; }
+                                    Ring { value: cpu-usage; caption: "Usage"; }
+                                }
+                            }
+                            VerticalLayout {
+                                spacing: 18px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    SectionHeader {
+                                        icon: @image-url("icons/overview.svg");
+                                        title: "Overview";
+                                    }
+                                    IconButton {
+                                        icon: @image-url("icons/gear.svg");
+                                        y: (parent.height - self.height) / 2;
+                                        clicked => { temps-popup.show(); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    vertical-stretch: 1;
+                                    spacing: 10px;
+                                    // Narrower than the default, so the SSD fits beside them at the smallest window size.
+                                    Ring { value: battery; caption: "Battery"; min-width: 90px; }
+                                    Ring { value: memory; caption: "Memory"; min-width: 90px; }
+                                    Ring { value: storage; caption: "Storage"; min-width: 90px; }
+                                    Thermometer { value: ssd-temp; caption: "SSD"; orange: ssd-orange; red: ssd-red; min-width: 80px; }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            vertical-stretch: 1;
+                            preferred-height: 2000px;
+                            min-height: 300px;
+                            spacing: 50px;
+                            VerticalLayout {
+                                spacing: 18px;
+                                SectionHeader {
+                                    icon: @image-url("icons/gpu.svg");
+                                    title: "GPU";
+                                    subtitle: gpu-name;
+                                }
+                                HorizontalLayout {
+                                    vertical-stretch: 1;
+                                    spacing: 10px;
+                                    NeedleGauge { value: gpu-mhz; maximum: 3000; caption: "Frequency"; }
+                                    Thermometer { value: gpu-temp; orange: gpu-orange; red: gpu-red; }
+                                    Ring { value: gpu-usage; caption: "Usage"; }
+                                }
+                            }
+                            VerticalLayout {
+                                spacing: 8px;
+                                SectionHeader {
+                                    icon: @image-url("icons/sliders.svg");
+                                    title: "Quick setting";
+                                }
+                                HorizontalLayout {
+                                    height: 40px;
+                                    Text { text: "Items"; color: Theme.accent; font-size: 18px; horizontal-stretch: 1; vertical-alignment: center; }
+                                    Text { text: "Setting"; color: Theme.accent; font-size: 18px; width: 110px; vertical-alignment: center; }
+                                }
+                                QuickRow {
+                                    text: "Speaker mute";
+                                    checked <=> speaker-mute;
+                                    toggled(v) => { set-speaker-mute(v); }
+                                }
+                                QuickRow {
+                                    text: "Touch pad";
+                                    checked <=> touchpad;
+                                    toggled(v) => { set-touchpad(v); }
+                                }
+                                QuickRow {
+                                    text: "Windows key";
+                                    checked <=> win-key;
+                                    toggled(v) => { set-key(0, v); }
+                                }
+                                QuickRow {
+                                    text: "PrtScrn key";
+                                    checked <=> prtsc-key;
+                                    toggled(v) => { set-key(2, v); }
+                                }
+                                QuickRow {
+                                    text: "Function key";
+                                    checked <=> fn-key;
+                                    toggled(v) => { set-key(1, v); }
+                                }
+                                Rectangle { vertical-stretch: 1; }
+                            }
+                        }
+                    }
+
+                    // ===== System Information =====
+                    if page == 1: VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 26px;
+                        HorizontalLayout {
+                            spacing: 26px;
+                            height: 70px;
+                            Image {
+                                source: @image-url("icons/laptop.svg");
+                                width: 90px;
+                                height: 56px;
+                                y: (parent.height - self.height) / 2;
+                            }
+                            Text {
+                                text: hostname;
+                                color: Theme.text;
+                                font-size: 26px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            IconButton {
+                                icon: @image-url("icons/gear.svg");
+                                y: (parent.height - self.height) / 2;
+                                clicked => { temps-popup.show(); }
+                            }
+                        }
+                        GridLayout {
+                            spacing-horizontal: 30px;
+                            spacing-vertical: 30px;
+                            Row {
+                                Text { text: "Computer model"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: model; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+                                Text { text: "Operation system"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: os; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+                            }
+                            Row {
+                                Text { text: "CPU"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: cpu-name; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; }
+                                Text { text: "CPU Temperature"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Text { text: Math.round(cpu-temp) + "°C"; color: Theme.text; font-size: 17px; vertical-alignment: center; width: 60px; }
+                                    Rectangle {
+                                        height: 6px;
+                                        y: (parent.height - self.height) / 2;
+                                        max-width: 260px;
+                                        border-radius: 3px;
+                                        background: #6d7577;
+                                        Rectangle { x: 0; width: parent.width * Math.min(1, cpu-temp / 100); border-radius: 3px; background: temp-colour(cpu-temp, cpu-orange, cpu-red); }
+                                    }
+                                }
+                            }
+                            Row {
+                                Text { text: "GPU"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: gpu-name; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; }
+                                Text { text: "GPU Temperature"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Text { text: Math.round(gpu-temp) + "°C"; color: Theme.text; font-size: 17px; vertical-alignment: center; width: 60px; }
+                                    Rectangle {
+                                        height: 6px;
+                                        y: (parent.height - self.height) / 2;
+                                        max-width: 260px;
+                                        border-radius: 3px;
+                                        background: #6d7577;
+                                        Rectangle { x: 0; width: parent.width * Math.min(1, gpu-temp / 100); border-radius: 3px; background: temp-colour(gpu-temp, gpu-orange, gpu-red); }
+                                    }
+                                }
+                            }
+                            Row {
+                                Text { text: "Storage"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: storage-size; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: "SSD Temperature"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Text { text: ssd-temps; color: Theme.text; font-size: 17px; vertical-alignment: center; min-width: 60px; }
+                                    Rectangle {
+                                        height: 6px;
+                                        y: (parent.height - self.height) / 2;
+                                        max-width: 260px;
+                                        border-radius: 3px;
+                                        background: #6d7577;
+                                        Rectangle { x: 0; width: parent.width * Math.min(1, ssd-temp / 100); border-radius: 3px; background: temp-colour(ssd-temp, ssd-orange, ssd-red); }
+                                    }
+                                }
+                            }
+                            Row {
+                                Text { text: "Mainboard"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: board; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: "Memory"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: memory-size; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                            }
+                            Row {
+                                Text { text: "Display"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: display; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: "Network card"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: network; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; }
+                            }
+                            Row {
+                                Text { text: "Audio card"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: audio; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; colspan: 3; }
+                            }
+                            Row {
+                                Text { text: "Battery capacity"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: battery-capacity; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: "Battery level"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                                Text { text: battery-level; color: Theme.text; font-size: 17px; vertical-alignment: center; }
+                            }
+                        }
                         HorizontalLayout {
                             spacing: 24px;
-                            padding-left: 6px;
+                            Text { text: "Check for updates"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
                             Toggle {
                                 width: 110px;
-                                enabled: limit-charge;
-                                checked <=> charge-wait;
-                                toggled(v) => { set-charge-wait(v); }
+                                checked <=> update-check;
+                                toggled(v) => { update-toggled(v); }
                             }
                             Text {
-                                text: limit-charge && charge-wait ? "Start charging again below " + charge-start + " %" : "Wait before recharging";
-                                color: limit-charge ? Theme.text : Theme.muted;
-                                font-size: 17px;
+                                text: update-checked;
+                                color: Theme.muted;
+                                font-size: 14px;
                                 vertical-alignment: center;
-                                width: 290px;
-                            }
-                            Slider {
                                 horizontal-stretch: 1;
-                                enabled: limit-charge && charge-wait;
-                                minimum: 40;
-                                maximum: charge-limit - 5;
-                                value: Math.max(40, Math.min(charge-start, charge-limit - 5));
-                                released(v) => {
-                                    set-charge-start(Math.round(v / 5) * 5);
-                                }
+                                overflow: elide;
                             }
                         }
-                        // Always there, so the page doesn't jump.
-                        // Lined up under the labels (6 + 110 + 24).
+                        Rectangle { vertical-stretch: 1; }
+                    }
+
+                    // ===== Lighting Setting =====
+                    if page == 2: VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 14px;
                         HorizontalLayout {
-                            padding-left: 140px;
+                            spacing: 12px;
+                            PillButton {
+                                text: "Light bar Left";
+                                icon: @image-url("icons/lightbar.svg");
+                                has-icon: true;
+                                min-height: 42px;
+                                width: 230px;
+                                selected: selected-zone == 4;
+                                glow: bars[0];
+                                icon-colour: light-on ? bars[0] : Theme.muted;
+                                clicked => { paint-target(4); }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            for name[i] in ["Rainbow", "Ocean", "Sunset", "Forest", "White"]: PillButton {
+                                text: name;
+                                min-height: 42px;
+                                min-width: 86px;
+                                selected: preset == i;
+                                clicked => { set-preset(i); }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            PillButton {
+                                text: "Light bar Right";
+                                icon: @image-url("icons/lightbar.svg");
+                                has-icon: true;
+                                min-height: 42px;
+                                width: 230px;
+                                selected: selected-zone == 5;
+                                glow: bars[1];
+                                icon-colour: light-on ? bars[1] : Theme.muted;
+                                clicked => { paint-target(5); }
+                            }
+                        }
+                        KeyboardView {
+                            vertical-stretch: 3;
+                            keys: keys;
+                            zones: zones;
+                            lit: light-on;
+                            brightness: brightness;
+                            effect: effect;
+                            speed: speed;
+                            selected: effect == 0 ? selected-zone : -2;
+                            animate-preview: page == 2;
+                            key-clicked(z) => { paint-target(z); }
+                        }
+                        HorizontalLayout {
+                            spacing: 12px;
                             Text {
-                                text: !limit-charge ? "Turn the limit on to keep the battery below 100 % while plugged in."
-                                    : charge-wait ? "When you plug in between these two numbers, the battery stays where it is. It only charges once it's below the lower number."
-                                    : "Plugged in, the battery charges up to this limit and stays there.";
+                                text: "My presets";
+                                color: Theme.accent;
+                                font-size: 16px;
+                                vertical-alignment: center;
+                            }
+                            for name[i] in user-presets: UserPresetChip {
+                                text: name;
+                                selected: user-preset == i;
+                                clicked => { apply-user-preset(i); }
+                                deleted => { delete-user-preset(i); }
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: effect == 5 || effect == 6 || effect == 8 ? "This effect lights the keys you press, so the keyboard looks dark until you type."
+                                    : user-presets.length == 0 ? "Changes apply as you make them. Like a look? Save it as a preset."
+                                    : "";
                                 color: Theme.muted;
                                 font-size: 13px;
                                 wrap: word-wrap;
+                                vertical-alignment: center;
+                            }
+                            PillButton { text: "Default"; width: 150px; clicked => { lighting-default(); } }
+                            PillButton {
+                                text: "Save as preset";
+                                width: 180px;
+                                clicked => { save-popup.show(); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 50px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 10px;
+                                SectionHeader { icon: @image-url("icons/sun.svg"); title: "Backlight Control"; }
+                                HorizontalLayout {
+                                    height: 46px;
+                                    Text { text: "Keyboard light"; color: Theme.text; font-size: 17px; width: 200px; vertical-alignment: center; }
+                                    Toggle {
+                                        checked <=> light-on;
+                                        toggled(v) => { set-light-on(v); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    height: 46px;
+                                    Text { text: "Brightness"; color: Theme.text; font-size: 17px; width: 200px; vertical-alignment: center; }
+                                    Slider {
+                                        minimum: 1;
+                                        maximum: 10;
+                                        value: brightness;
+                                        released(v) => {
+                                            brightness = Math.round(v);
+                                            set-brightness(brightness);
+                                        }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    height: 46px;
+                                    Text { text: "Speed"; color: Theme.text; font-size: 17px; width: 200px; vertical-alignment: center; }
+                                    Slider {
+                                        minimum: 1;
+                                        maximum: 10;
+                                        value: speed;
+                                        enabled: effect != 0;
+                                        released(v) => {
+                                            speed = Math.round(v);
+                                            set-speed(speed);
+                                        }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    height: 46px;
+                                    Text { text: "Keyboard sleep time"; color: Theme.text; font-size: 17px; width: 200px; vertical-alignment: center; }
+                                    ComboBox {
+                                        model: ["1 minute", "5 minutes", "10 minutes", "15 minutes", "20 minutes", "30 minutes", "1 hour", "2 hours", "Never"];
+                                        current-index <=> sleep-index;
+                                        selected => { set-sleep(self.current-index); }
+                                    }
+                                }
+                                Rectangle { vertical-stretch: 1; }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1.4;
+                                spacing: 10px;
+                                SectionHeader { icon: @image-url("icons/effect.svg"); title: "Effect Setting"; }
+                                HorizontalLayout {
+                                    spacing: 28px;
+                                    VerticalLayout {
+                                        spacing: 10px;
+                                        ColourWheel {
+                                            vertical-stretch: 1;
+                                            colour: current-colour;
+                                            picked(c) => {
+                                                current-colour = c;
+                                                set-colour(c);
+                                            }
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            alignment: center;
+                                            r := RgbBox { text: current-colour.red; accepted => { rgb-entered(r.text, g.text, b.text); } }
+                                            g := RgbBox { text: current-colour.green; accepted => { rgb-entered(r.text, g.text, b.text); } }
+                                            b := RgbBox { text: current-colour.blue; accepted => { rgb-entered(r.text, g.text, b.text); } }
+                                        }
+                                    }
+                                    GridLayout {
+                                        horizontal-stretch: 1;
+                                        spacing: 14px;
+                                        Row {
+                                            PillButton { text: "Always"; selected: effect == 0; clicked => { set-effect(0); } }
+                                            PillButton { text: "Breath"; selected: effect == 3; clicked => { set-effect(3); } }
+                                            PillButton { text: "Rainbow"; selected: effect == 7; clicked => { set-effect(7); } }
+                                        }
+                                        Row {
+                                            PillButton { text: "Ripple"; selected: effect == 6; clicked => { set-effect(6); } }
+                                            PillButton { text: "Cycle"; selected: effect == 4; clicked => { set-effect(4); } }
+                                            PillButton { text: "Twinkle"; selected: effect == 1; clicked => { set-effect(1); } }
+                                        }
+                                        Row {
+                                            PillButton { text: "Wave"; selected: effect == 2; clicked => { set-effect(2); } }
+                                            PillButton { text: "Reactive"; selected: effect == 5; clicked => { set-effect(5); } }
+                                            PillButton { text: "Rainbow ripple"; font-size: 13px; selected: effect == 8; clicked => { set-effect(8); } }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                }
 
-                Text {
-                    text: status;
-                    color: #ffb4bc;
-                    font-size: 12px;
-                    wrap: word-wrap;
+                    // ===== Power Mode =====
+                    if page == 3: VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 14px;
+                        SectionHeader { icon: @image-url("icons/fan-outline.svg"); title: "Fan"; }
+                        HorizontalLayout {
+                            vertical-stretch: 1;
+                            spacing: 20px;
+                            FanDial { rpm: fan1; caption: "Fan 1"; }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 12px;
+                                SpeedCard { title: "Fan 1 rotating speed"; rpm: fan1; }
+                                SpeedCard { title: "Fan 2 rotating speed"; rpm: fan2; }
+                            }
+                            FanDial { rpm: fan2; caption: "Fan 2"; }
+                        }
+                        HorizontalLayout {
+                            spacing: 16px;
+                            padding-left: 6px;
+                            Text {
+                                text: "Fan speed";
+                                color: Theme.text;
+                                font-size: 17px;
+                                vertical-alignment: center;
+                            }
+                            PillButton {
+                                text: "Auto";
+                                min-height: 40px;
+                                min-width: 100px;
+                                selected: fan-mode == 0;
+                                clicked => { set-fan-mode(0); }
+                            }
+                            PillButton {
+                                text: "Max (fan 1)";
+                                min-height: 40px;
+                                min-width: 100px;
+                                selected: fan-mode == 1;
+                                clicked => { set-fan-mode(1); }
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: "The snowflake key boosts the fans by itself; the app can't see that.";
+                                color: Theme.muted;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
+                        }
+                        SectionHeader { icon: @image-url("icons/mode.svg"); title: "Mode"; }
+                        HorizontalLayout {
+                            spacing: 60px;
+                            padding-left: 60px;
+                            padding-right: 60px;
+                            PillButton {
+                                text: "Quiet";
+                                min-height: 56px;
+                                horizontal-stretch: 1;
+                                selected: profile == 0;
+                                clicked => { set-profile(0); }
+                            }
+                            PillButton {
+                                text: "Balanced";
+                                min-height: 56px;
+                                horizontal-stretch: 1;
+                                selected: profile == 1;
+                                clicked => { set-profile(1); }
+                            }
+                            PillButton {
+                                text: "High Performance";
+                                min-height: 56px;
+                                horizontal-stretch: 1;
+                                selected: profile == 2;
+                                clicked => { set-profile(2); }
+                            }
+                        }
+                        Text {
+                            text: profile == 0 ? "Quiet: about 55 W sustained on AC, quietest fans."
+                                : profile == 1 ? "Balanced: about 90 W sustained on AC."
+                                : "High Performance: about 132 W sustained on AC (battery above 50 %). On battery every mode is limited to about 30 W.";
+                            color: Theme.muted;
+                            font-size: 13px;
+                            horizontal-alignment: center;
+                        }
+                        SectionHeader {
+                            icon: @image-url("icons/battery.svg");
+                            title: "Battery charge limit";
+                            subtitle: charge-status;
+                            subtitle-muted: true;
+                        }
+                        VerticalLayout {
+                            spacing: 8px;
+                            HorizontalLayout {
+                                spacing: 24px;
+                                padding-left: 6px;
+                                Toggle {
+                                    width: 110px;
+                                    checked <=> limit-charge;
+                                    toggled(v) => { set-charge-limit(v, charge-limit); }
+                                }
+                                Text {
+                                    text: limit-charge ? "Stop charging at " + charge-limit + " %" : "Charging to 100 %";
+                                    color: Theme.text;
+                                    font-size: 17px;
+                                    vertical-alignment: center;
+                                    width: 290px;
+                                }
+                                Slider {
+                                    horizontal-stretch: 1;
+                                    enabled: limit-charge;
+                                    minimum: 50;
+                                    maximum: 95;
+                                    value: charge-limit;
+                                    released(v) => {
+                                        charge-limit = Math.round(v / 5) * 5;
+                                        set-charge-limit(true, charge-limit);
+                                    }
+                                }
+                            }
+                            // Optional, only with a limit; runs up to 5 % below it.
+                            HorizontalLayout {
+                                spacing: 24px;
+                                padding-left: 6px;
+                                Toggle {
+                                    width: 110px;
+                                    enabled: limit-charge;
+                                    checked <=> charge-wait;
+                                    toggled(v) => { set-charge-wait(v); }
+                                }
+                                Text {
+                                    text: limit-charge && charge-wait ? "Start charging again below " + charge-start + " %" : "Wait before recharging";
+                                    color: limit-charge ? Theme.text : Theme.muted;
+                                    font-size: 17px;
+                                    vertical-alignment: center;
+                                    width: 290px;
+                                }
+                                Slider {
+                                    horizontal-stretch: 1;
+                                    enabled: limit-charge && charge-wait;
+                                    minimum: 40;
+                                    maximum: charge-limit - 5;
+                                    value: Math.max(40, Math.min(charge-start, charge-limit - 5));
+                                    released(v) => {
+                                        set-charge-start(Math.round(v / 5) * 5);
+                                    }
+                                }
+                            }
+                            // Always there, so the page doesn't jump.
+                            // Lined up under the labels (6 + 110 + 24).
+                            HorizontalLayout {
+                                padding-left: 140px;
+                                Text {
+                                    text: !limit-charge ? "Turn the limit on to keep the battery below 100 % while plugged in."
+                                        : charge-wait ? "When you plug in between these two numbers, the battery stays where it is. It only charges once it's below the lower number."
+                                        : "Plugged in, the battery charges up to this limit and stays there.";
+                                    color: Theme.muted;
+                                    font-size: 13px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: status;
+                        color: #ffb4bc;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
                 }
             }
         }
