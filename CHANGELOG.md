@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1 (2026-12-04)
+
+- **The window fits the screen at high display scaling.** At 200 % scaling a 2560 x 1600 screen is 1280 x 800, and the window opened at 1440 x 900 and couldn't be made smaller than 1120 x 760, so it ran off the screen. When its normal size doesn't fit, it now opens maximised (inside the panels). It can also be made much smaller (down to 860 x 480); a page that doesn't fit scrolls instead of being cut off. Mouse drags still go to the sliders and the keyboard, not to scrolling.
+- At 200 % the Lighting page is still a little wider than the screen, so its right-hand buttons need a sideways scroll (Shift + mouse wheel).
+- Tested in a 200 % KDE Plasma desktop on a virtual screen, not yet on the laptop's own screen.
+
 ## 1.5.0 (2026-11-29)
 
 - **SSD temperature.** System Information has a new SSD Temperature row, next to Storage, and the Dashboard's Overview has an SSD thermometer. With two drives, System Information lists both and the Dashboard shows the hotter one. The drive is only asked for its temperature while one of those two pages is on screen (not from the tray, another page, or a minimized window on X11), because each reading wakes it up.
