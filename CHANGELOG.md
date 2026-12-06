@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.3 (2026-12-05)
+
+- **The Lighting page fits at 200 % scaling without scrolling sideways.** It needed about 1450 px of width and a maximised window at 200 % has 1280, so "Light bar Right" and "Save as preset" were cut off. In a window narrower than 1460 px the page now tightens up: narrower light-bar buttons, smaller gaps, a narrower label column, colour-number boxes and "Keyboard sleep time" list, and slightly narrower effect buttons. It now needs about 1250 px. This also removes a 6 px sideways scroll the page had in the normal 1440 px window at 100 %. At 100 % it looks almost the same as before.
+- A page can still scroll a little while the "update available" banner is showing at 200 %.
+- Tested in a 200 % KDE Plasma desktop on a virtual screen.
+
 ## 1.5.2 (2026-12-05)
 
 - **No more scrolling up and down at 200 % scaling.** 1.5.1 made the window fit the screen, but the pages still needed up to about 70 px more height than a maximised window has at 200 % (1280 x 800, less the panel and the title bar), so they scrolled a little. A window shorter than 800 px now uses tighter spacing, a smaller top margin, and drops the empty status line at the bottom, so every page fits. At normal sizes nothing changes.
