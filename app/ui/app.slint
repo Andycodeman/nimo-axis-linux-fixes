@@ -944,15 +944,16 @@ export component AppWindow inherits Window {
         update-popup.show();
     }
 
-    // Below this size (or the page's own minimum, if larger) the window scrolls.
-    property <length> content-min-width: 1120px;
-    property <length> content-min-height: 760px;
+    // A short window (1280 x 800 at 200 % scaling, less the panel and the title bar)
+    // gets tighter spacing, so every page fits without scrolling.
+    property <bool> compact: root.height < 800px;
 
     scroll := ScrollView {
         // Mouse drags belong to the sliders and the keyboard, not to scrolling.
         mouse-drag-pan-enabled: false;
-        content-width: max(self.visible-width, content-min-width, content.min-width);
-        content-height: max(self.visible-height, content-min-height, content.min-height);
+        // Smaller than the page needs, the window scrolls.
+        content-width: max(self.visible-width, content.min-width);
+        content-height: max(self.visible-height, content.min-height);
         content := HorizontalLayout {
             width: scroll.content-width;
             height: scroll.content-height;
@@ -1030,7 +1031,7 @@ export component AppWindow inherits Window {
                 background: Theme.page;
                 VerticalLayout {
                     padding: 40px;
-                    padding-top: 34px;
+                    padding-top: compact ? 20px : 34px;
                     padding-bottom: 16px;
                     spacing: 16px;
 
@@ -1210,7 +1211,7 @@ export component AppWindow inherits Window {
                     // ===== System Information =====
                     if page == 1: VerticalLayout {
                         vertical-stretch: 1;
-                        spacing: 26px;
+                        spacing: compact ? 16px : 26px;
                         HorizontalLayout {
                             spacing: 26px;
                             height: 70px;
@@ -1236,7 +1237,7 @@ export component AppWindow inherits Window {
                         }
                         GridLayout {
                             spacing-horizontal: 30px;
-                            spacing-vertical: 30px;
+                            spacing-vertical: compact ? 18px : 30px;
                             Row {
                                 Text { text: "Computer model"; color: Theme.text; font-size: 17px; vertical-alignment: center; }
                                 Text { text: model; color: Theme.text; font-size: 17px; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
@@ -1681,7 +1682,8 @@ export component AppWindow inherits Window {
                         }
                     }
 
-                    Text {
+                    // Its empty line is given back to the page when space is short.
+                    if status != "" || !compact: Text {
                         text: status;
                         color: #ffb4bc;
                         font-size: 12px;

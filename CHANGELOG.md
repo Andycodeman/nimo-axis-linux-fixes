@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.2 (2026-12-05)
+
+- **No more scrolling up and down at 200 % scaling.** 1.5.1 made the window fit the screen, but the pages still needed up to about 70 px more height than a maximised window has at 200 % (1280 x 800, less the panel and the title bar), so they scrolled a little. A window shorter than 800 px now uses tighter spacing, a smaller top margin, and drops the empty status line at the bottom, so every page fits. At normal sizes nothing changes.
+- At 200 % the Lighting page still scrolls sideways a little, and a page can still scroll a little while the "update available" banner is showing.
+- Tested in a 200 % KDE Plasma desktop on a virtual screen.
+
 ## 1.5.1 (2026-12-04)
 
 - **The window fits the screen at high display scaling.** At 200 % scaling a 2560 x 1600 screen is 1280 x 800, and the window opened at 1440 x 900 and couldn't be made smaller than 1120 x 760, so it ran off the screen. When its normal size doesn't fit, it now opens maximised (inside the panels). It can also be made much smaller (down to 860 x 480); a page that doesn't fit scrolls instead of being cut off. Mouse drags still go to the sliders and the keyboard, not to scrolling.
