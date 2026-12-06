@@ -947,6 +947,9 @@ export component AppWindow inherits Window {
     // A short window (1280 x 800 at 200 % scaling, less the panel and the title bar)
     // gets tighter spacing, so every page fits without scrolling.
     property <bool> compact: root.height < 800px;
+    // Narrower than the Lighting page's full size (1280 wide at 200 % scaling), it
+    // tightens up so it fits without scrolling sideways.
+    property <bool> narrow: root.width < 1460px;
 
     scroll := ScrollView {
         // Mouse drags belong to the sliders and the keyboard, not to scrolling.
@@ -1343,13 +1346,13 @@ export component AppWindow inherits Window {
                         vertical-stretch: 1;
                         spacing: 14px;
                         HorizontalLayout {
-                            spacing: 12px;
+                            spacing: narrow ? 8px : 12px;
                             PillButton {
                                 text: "Light bar Left";
                                 icon: @image-url("icons/lightbar.svg");
                                 has-icon: true;
                                 min-height: 42px;
-                                width: 230px;
+                                width: narrow ? 190px : 230px;
                                 selected: selected-zone == 4;
                                 glow: bars[0];
                                 icon-colour: light-on ? bars[0] : Theme.muted;
@@ -1369,7 +1372,7 @@ export component AppWindow inherits Window {
                                 icon: @image-url("icons/lightbar.svg");
                                 has-icon: true;
                                 min-height: 42px;
-                                width: 230px;
+                                width: narrow ? 190px : 230px;
                                 selected: selected-zone == 5;
                                 glow: bars[1];
                                 icon-colour: light-on ? bars[1] : Theme.muted;
@@ -1420,14 +1423,14 @@ export component AppWindow inherits Window {
                             }
                         }
                         HorizontalLayout {
-                            spacing: 50px;
+                            spacing: narrow ? 24px : 50px;
                             VerticalLayout {
                                 horizontal-stretch: 1;
                                 spacing: 10px;
                                 SectionHeader { icon: @image-url("icons/sun.svg"); title: "Backlight Control"; }
                                 HorizontalLayout {
                                     height: 46px;
-                                    Text { text: "Keyboard light"; color: Theme.text; font-size: 17px; width: 200px; vertical-alignment: center; }
+                                    Text { text: "Keyboard light"; color: Theme.text; font-size: 17px; width: narrow ? 180px : 200px; vertical-alignment: center; }
                                     Toggle {
                                         checked <=> light-on;
                                         toggled(v) => { set-light-on(v); }
@@ -1435,7 +1438,7 @@ export component AppWindow inherits Window {
                                 }
                                 HorizontalLayout {
                                     height: 46px;
-                                    Text { text: "Brightness"; color: Theme.text; font-size: 17px; width: 200px; vertical-alignment: center; }
+                                    Text { text: "Brightness"; color: Theme.text; font-size: 17px; width: narrow ? 180px : 200px; vertical-alignment: center; }
                                     Slider {
                                         minimum: 1;
                                         maximum: 10;
@@ -1448,7 +1451,7 @@ export component AppWindow inherits Window {
                                 }
                                 HorizontalLayout {
                                     height: 46px;
-                                    Text { text: "Speed"; color: Theme.text; font-size: 17px; width: 200px; vertical-alignment: center; }
+                                    Text { text: "Speed"; color: Theme.text; font-size: 17px; width: narrow ? 180px : 200px; vertical-alignment: center; }
                                     Slider {
                                         minimum: 1;
                                         maximum: 10;
@@ -1462,8 +1465,9 @@ export component AppWindow inherits Window {
                                 }
                                 HorizontalLayout {
                                     height: 46px;
-                                    Text { text: "Keyboard sleep time"; color: Theme.text; font-size: 17px; width: 200px; vertical-alignment: center; }
+                                    Text { text: "Keyboard sleep time"; color: Theme.text; font-size: 17px; width: narrow ? 180px : 200px; vertical-alignment: center; }
                                     ComboBox {
+                                        min-width: narrow ? 130px : 160px;   // 160 is the widget's own
                                         model: ["1 minute", "5 minutes", "10 minutes", "15 minutes", "20 minutes", "30 minutes", "1 hour", "2 hours", "Never"];
                                         current-index <=> sleep-index;
                                         selected => { set-sleep(self.current-index); }
@@ -1476,7 +1480,7 @@ export component AppWindow inherits Window {
                                 spacing: 10px;
                                 SectionHeader { icon: @image-url("icons/effect.svg"); title: "Effect Setting"; }
                                 HorizontalLayout {
-                                    spacing: 28px;
+                                    spacing: narrow ? 16px : 28px;
                                     VerticalLayout {
                                         spacing: 10px;
                                         ColourWheel {
@@ -1490,27 +1494,27 @@ export component AppWindow inherits Window {
                                         HorizontalLayout {
                                             spacing: 6px;
                                             alignment: center;
-                                            r := RgbBox { text: current-colour.red; accepted => { rgb-entered(r.text, g.text, b.text); } }
-                                            g := RgbBox { text: current-colour.green; accepted => { rgb-entered(r.text, g.text, b.text); } }
-                                            b := RgbBox { text: current-colour.blue; accepted => { rgb-entered(r.text, g.text, b.text); } }
+                                            r := RgbBox { width: narrow ? 56px : 76px; text: current-colour.red; accepted => { rgb-entered(r.text, g.text, b.text); } }
+                                            g := RgbBox { width: narrow ? 56px : 76px; text: current-colour.green; accepted => { rgb-entered(r.text, g.text, b.text); } }
+                                            b := RgbBox { width: narrow ? 56px : 76px; text: current-colour.blue; accepted => { rgb-entered(r.text, g.text, b.text); } }
                                         }
                                     }
                                     GridLayout {
                                         horizontal-stretch: 1;
-                                        spacing: 14px;
+                                        spacing: narrow ? 10px : 14px;
                                         Row {
-                                            PillButton { text: "Always"; selected: effect == 0; clicked => { set-effect(0); } }
-                                            PillButton { text: "Breath"; selected: effect == 3; clicked => { set-effect(3); } }
+                                            PillButton { text: "Always"; min-width: narrow ? 100px : 120px; selected: effect == 0; clicked => { set-effect(0); } }
+                                            PillButton { text: "Breath"; min-width: narrow ? 100px : 120px; selected: effect == 3; clicked => { set-effect(3); } }
                                             PillButton { text: "Rainbow"; selected: effect == 7; clicked => { set-effect(7); } }
                                         }
                                         Row {
-                                            PillButton { text: "Ripple"; selected: effect == 6; clicked => { set-effect(6); } }
-                                            PillButton { text: "Cycle"; selected: effect == 4; clicked => { set-effect(4); } }
+                                            PillButton { text: "Ripple"; min-width: narrow ? 100px : 120px; selected: effect == 6; clicked => { set-effect(6); } }
+                                            PillButton { text: "Cycle"; min-width: narrow ? 100px : 120px; selected: effect == 4; clicked => { set-effect(4); } }
                                             PillButton { text: "Twinkle"; selected: effect == 1; clicked => { set-effect(1); } }
                                         }
                                         Row {
-                                            PillButton { text: "Wave"; selected: effect == 2; clicked => { set-effect(2); } }
-                                            PillButton { text: "Reactive"; selected: effect == 5; clicked => { set-effect(5); } }
+                                            PillButton { text: "Wave"; min-width: narrow ? 100px : 120px; selected: effect == 2; clicked => { set-effect(2); } }
+                                            PillButton { text: "Reactive"; min-width: narrow ? 100px : 120px; selected: effect == 5; clicked => { set-effect(5); } }
                                             PillButton { text: "Rainbow ripple"; font-size: 13px; selected: effect == 8; clicked => { set-effect(8); } }
                                         }
                                     }
