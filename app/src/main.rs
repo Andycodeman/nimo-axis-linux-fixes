@@ -119,6 +119,8 @@ fn show_lighting(ui: &AppWindow, l: &hw::Lighting) {
     ui.set_zones(ModelRc::new(VecModel::from(zones)));
     let bars: Vec<Color> = l.bars.iter().map(|b| to_colour(*b)).collect();
     ui.set_bars(ModelRc::new(VecModel::from(bars)));
+    ui.set_zones_on(ModelRc::new(VecModel::from(l.zone_on.to_vec())));
+    ui.set_bars_on(ModelRc::new(VecModel::from(l.bar_on.to_vec())));
     ui.set_preset(preset_of(l));
     let mine = user_presets().lock().unwrap().iter().position(|p| p.matches(l));
     ui.set_user_preset(mine.map_or(-1, |i| i as i32));
@@ -539,6 +541,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 },
                 hw::set_colours_and_effect,
             );
+        });
+    }
+    {
+        let (w, s) = (weak.clone(), shared.clone());
+        ui.on_set_zone_on(move |target, on| {
+            change_lighting(
+                &w,
+                &s,
+                move |l| {
+                    // The window greys the zone switches out under effects that make their own colours.
+                    match target {
+                        0..=3 => l.zone_on[target as usize] = on,
+                        4 | 5 => l.bar_on[target as usize - 4] = on,
+                        _ => {}
+                    }
+                },
+                hw::set_colours_and_effect,
+            )
         });
     }
     {

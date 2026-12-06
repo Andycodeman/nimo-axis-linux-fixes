@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0 (2026-12-06)
+
+- **On/off switches for each keyboard zone and light bar.** A row under the keyboard on the Lighting page has six switches: Left bar, Zone 1 to Zone 4 and Right bar. The keyboard has 4 zones (zone 4 is the number pad and the keys above it). A switched-off zone or bar is sent as black and drawn dark in the keyboard picture; its colour is kept, so switching it back on brings the colour back.
+- The switches are remembered apart from the overall "Keyboard light" switch: turning the light off and on again keeps the zones you had switched off. They are saved in `lighting.conf`, re-applied at login, and kept after sleep.
+- **Presets save the zone and bar switches** (not the overall switch, as before). Presets saved by older versions turn every zone on. **Default** turns every switch back on; the colour presets (Rainbow, Ocean…) and painting a colour leave them alone.
+- The zone switches are greyed out under effects that make their own colours (everything except Always and Breath). The light-bar switches always work.
+- The Lighting page still fits at 200 % scaling (1280 x 720) without scrolling: the keyboard picture is a little smaller there.
+- Tested on a virtual screen only. Not yet tested on the laptop: a switched-off zone staying dark in Always and Breath, light bars switched off while an effect runs, and a switched-off zone staying dark after sleep.
+
 ## 1.5.3 (2026-12-05)
 
 - **The Lighting page fits at 200 % scaling without scrolling sideways.** It needed about 1450 px of width and a maximised window at 200 % has 1280, so "Light bar Right" and "Save as preset" were cut off. In a window narrower than 1460 px the page now tightens up: narrower light-bar buttons, smaller gaps, a narrower label column, colour-number boxes and "Keyboard sleep time" list, and slightly narrower effect buttons. It now needs about 1250 px. This also removes a 6 px sideways scroll the page had in the normal 1440 px window at 100 %. At 100 % it looks almost the same as before.

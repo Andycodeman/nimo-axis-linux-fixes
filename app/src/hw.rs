@@ -127,6 +127,9 @@ pub struct Lighting {
     pub zones: [[u8; 3]; 4],
     pub bars: [[u8; 3]; 2], // left, right light bar
     pub sleep: u16,         // seconds without typing before the light goes off, 0 = never
+    // Per-target switches, kept apart from `on` so the overall switch brings them back.
+    pub zone_on: [bool; 4],
+    pub bar_on: [bool; 2], // left, right light bar
 }
 
 /// Colour presets: (name, [left bar, zone 1-4, right bar]).
@@ -143,6 +146,23 @@ fn rgb(v: u32) -> [u8; 3] {
 }
 
 impl Lighting {
+    /// The colours to send: a switched-off zone or light bar is black.
+    pub fn shown_colours(&self) -> ([[u8; 3]; 4], [[u8; 3]; 2]) {
+        let mut zones = self.zones;
+        let mut bars = self.bars;
+        for (c, on) in zones.iter_mut().zip(self.zone_on) {
+            if !on {
+                *c = [0; 3];
+            }
+        }
+        for (c, on) in bars.iter_mut().zip(self.bar_on) {
+            if !on {
+                *c = [0; 3];
+            }
+        }
+        (zones, bars)
+    }
+
     pub fn set_preset(&mut self, idx: usize) {
         let c = PRESETS[idx.min(PRESETS.len() - 1)].1;
         self.bars = [rgb(c[0]), rgb(c[5])];
@@ -163,6 +183,8 @@ impl Default for Lighting {
             zones: [[0; 3]; 4],
             bars: [[0; 3]; 2],
             sleep: 0,
+            zone_on: [true; 4],
+            bar_on: [true; 2],
         };
         l.set_preset(0);
         l
@@ -197,12 +219,10 @@ pub fn set_speed(l: &Lighting) -> io::Result<()> {
 
 /// Colours (and with them static mode), then the effect on top if it isn't static.
 pub fn set_colours_and_effect(l: &Lighting) -> io::Result<()> {
-    let zones: Vec<String> = l.zones.iter().map(|z| hex(*z)).collect();
+    let (zones, bars) = l.shown_colours();
+    let zones: Vec<String> = zones.iter().map(|z| hex(*z)).collect();
     write(kbd("kbd_zone_colors")?, &zones.join(" "))?;
-    write(
-        kbd("kbd_lightbar_colors")?,
-        &format!("{} {}", hex(l.bars[0]), hex(l.bars[1])),
-    )?;
+    write(kbd("kbd_lightbar_colors")?, &format!("{} {}", hex(bars[0]), hex(bars[1])))?;
     if l.effect != 0 {
         set_speed(l)?;
         write(kbd("kbd_effect")?, EFFECTS[l.effect])?;
@@ -381,6 +401,16 @@ fn parse_setting(l: &mut Lighting, k: &str, v: &str) {
                 }
             }
         }
+        "zones_on" => {
+            for (i, z) in v.split_whitespace().take(4).enumerate() {
+                l.zone_on[i] = z != "0";
+            }
+        }
+        "bars_on" => {
+            for (i, b) in v.split_whitespace().take(2).enumerate() {
+                l.bar_on[i] = b != "0";
+            }
+        }
         "zones" => {
             for (i, z) in v.split_whitespace().take(4).enumerate() {
                 if let Some(c) = parse_hex(z) {
@@ -394,14 +424,17 @@ fn parse_setting(l: &mut Lighting, k: &str, v: &str) {
 
 fn format_look(l: &Lighting) -> String {
     let zones: Vec<String> = l.zones.iter().map(|z| hex(*z)).collect();
+    let flags = |v: &[bool]| v.iter().map(|&b| if b { "1" } else { "0" }).collect::<Vec<_>>().join(" ");
     format!(
-        "brightness={}\neffect={}\nspeed={}\nzones={}\nbars={} {}\n",
+        "brightness={}\neffect={}\nspeed={}\nzones={}\nbars={} {}\nzones_on={}\nbars_on={}\n",
         l.brightness,
         EFFECTS[l.effect],
         l.speed,
         zones.join(" "),
         hex(l.bars[0]),
-        hex(l.bars[1])
+        hex(l.bars[1]),
+        flags(&l.zone_on),
+        flags(&l.bar_on)
     )
 }
 
@@ -423,7 +456,7 @@ pub fn save_lighting(l: &Lighting) -> io::Result<()> {
 
 // ---- your own presets ---------------------------------------------------------
 
-/// A saved look: colours, light bars, effect, speed and brightness.
+/// A saved look: colours, light bars, effect, speed, brightness and the per-zone switches.
 #[derive(Clone)]
 pub struct UserPreset {
     pub name: String,
@@ -434,7 +467,13 @@ impl UserPreset {
     /// Whether `l` shows this preset.
     pub fn matches(&self, l: &Lighting) -> bool {
         let p = &self.look;
-        p.zones == l.zones && p.bars == l.bars && p.effect == l.effect && p.speed == l.speed && p.brightness == l.brightness
+        p.zones == l.zones
+            && p.bars == l.bars
+            && p.effect == l.effect
+            && p.speed == l.speed
+            && p.brightness == l.brightness
+            && p.zone_on == l.zone_on
+            && p.bar_on == l.bar_on
     }
 
     /// Put this preset's look on `l`, keeping on/off and the sleep timer.
@@ -445,6 +484,8 @@ impl UserPreset {
         l.effect = p.effect;
         l.speed = p.speed;
         l.brightness = p.brightness;
+        l.zone_on = p.zone_on;
+        l.bar_on = p.bar_on;
     }
 }
 
@@ -681,6 +722,61 @@ mod tests {
         assert_eq!(load_update_at(&path).latest, "2.0.0");
         assert!(load_update_at(&path).check);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn parse_look(text: &str) -> Lighting {
+        let mut l = Lighting::default();
+        for (k, v) in text.lines().filter_map(|line| line.split_once('=')) {
+            parse_setting(&mut l, k, v);
+        }
+        l
+    }
+
+    #[test]
+    fn switches_round_trip() {
+        let mut l = Lighting::default();
+        l.zone_on = [true, false, true, false];
+        l.bar_on = [false, true];
+        let back = parse_look(&format_look(&l));
+        assert_eq!(back.zone_on, l.zone_on);
+        assert_eq!(back.bar_on, l.bar_on);
+    }
+
+    #[test]
+    fn old_files_load_with_every_switch_on() {
+        // A lighting.conf or preset written before the switches existed.
+        let l = parse_look("on=0\nbrightness=4\neffect=breath\nzones=ff0000 00ff00 0000ff ffffff\nbars=111111 222222\n");
+        assert!(!l.on);
+        assert_eq!(l.zone_on, [true; 4]);
+        assert_eq!(l.bar_on, [true; 2]);
+    }
+
+    #[test]
+    fn switched_off_targets_send_black() {
+        let mut l = Lighting::default();
+        l.zone_on = [true, false, true, false];
+        l.bar_on = [false, true];
+        let stored = (l.zones, l.bars);
+        let (zones, bars) = l.shown_colours();
+        assert_eq!(zones, [l.zones[0], [0; 3], l.zones[2], [0; 3]]);
+        assert_eq!(bars, [[0; 3], l.bars[1]]);
+        assert_eq!((l.zones, l.bars), stored, "the stored colours are kept");
+        assert_eq!(Lighting::default().shown_colours(), (l.zones, l.bars));
+    }
+
+    #[test]
+    fn presets_carry_the_switches() {
+        let mut look = Lighting::default();
+        look.zone_on[2] = false;
+        look.bar_on[1] = false;
+        let preset = UserPreset { name: "x".into(), look };
+        let mut l = Lighting { on: false, ..Lighting::default() };
+        assert!(!preset.matches(&l));
+        preset.apply_to(&mut l);
+        assert!(preset.matches(&l));
+        assert_eq!(l.zone_on, [true, true, false, true]);
+        assert_eq!(l.bar_on, [true, false]);
+        assert!(!l.on, "a preset keeps the overall switch");
     }
 
     #[test]
