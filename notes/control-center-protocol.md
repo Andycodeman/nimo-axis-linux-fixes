@@ -129,7 +129,8 @@ On AC with the battery below 50 % (and again below 20 %), Performance falls back
 - **Max is one EC command with no per-fan argument** (`WMAF` case 2, DSDT 11799–11826): what each fan does is up to the EC.
 - **The firmware never reads fan 2.** Only our driver reads 0x79/0x7A (`FN2H`/`FN2L`, DSDT 8749–8750). `WMAF` case 1 reads fan 1 only (DSDT 11789–11790), and so does NIMO's app (`WmiDataManager.cs:24-31`), so Windows never showed fan 2.
 - **Mode 3 is "Stop"** (`WmiManager.cs:128`). nimo-wmi deliberately doesn't offer it.
-- `FND1`/`FND2` (0x4B/0x4D) and the `FNS1`/`FNS2` bits (0x4F/0x4E bit 6) are unused by the firmware; probably fan duty and fan status.
+- `FND1`/`FND2` (0x4B/0x4D) and the `FNS1`/`FNS2` bits (0x4F/0x4E bit 6) are unused by the firmware's ACPI code. **0x4B/0x4D are the live fan duty, 0–255** (read 2026-12-06, fan mode auto, Performance): idle 59/71 (≈ 23 %/28 %) at 1805/2005 rpm; under an all-core load at 93 °C they climbed to 171/189 at 4114/4278 rpm, and fell back once it cooled. The ramp started about 12 s after Tctl passed 90 °C. 0x4E/0x4F stayed 0 throughout. In Quiet (0x7C = 1) the same load held Tctl at about 66 °C and the fans never left 59/71.
+- **There is no user fan curve.** The temperature → duty curve lives inside the EC firmware; the only fan inputs on the ACPI side are command 0x11 (auto / max / stop) and the power mode. An outside report (an analysis of the EC_ASH959 V1.08 image) says the EC rewrites FND1/FND2 every thermal tick from its own tables, so writes to them don't stick.
 - **Max pins fan 1 only** (owner-observed, 2026-11-27). With `fan_mode` = max, fan 1 held about 4000–4200 rpm constantly, while fan 2 kept following its own automatic curve: about 2000 rpm under load, dropping to 0 rpm during a light GPU load. So command 0x11 argument 2 boosts fan 1 and leaves fan 2 under the EC's automatic control.
 
 The CPU temperature from `WMAD` is the same value `k10temp` already gives Linux.
