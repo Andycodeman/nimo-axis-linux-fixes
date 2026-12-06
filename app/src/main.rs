@@ -550,7 +550,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &w,
                 &s,
                 move |l| {
-                    // The window greys the zone switches out under effects that make their own colours.
+                    // The window offers the switches only in Always (see Lighting::switches_apply).
                     match target {
                         0..=3 => l.zone_on[target as usize] = on,
                         4 | 5 => l.bar_on[target as usize - 4] = on,

@@ -5,9 +5,9 @@
 - **On/off switches for each keyboard zone and light bar.** A row under the keyboard on the Lighting page has six switches: Left bar, Zone 1 to Zone 4 and Right bar. The keyboard has 4 zones (zone 4 is the number pad and the keys above it). A switched-off zone or bar is sent as black and drawn dark in the keyboard picture; its colour is kept, so switching it back on brings the colour back.
 - The switches are remembered apart from the overall "Keyboard light" switch: turning the light off and on again keeps the zones you had switched off. They are saved in `lighting.conf`, re-applied at login, and kept after sleep.
 - **Presets save the zone and bar switches** (not the overall switch, as before). Presets saved by older versions turn every zone on. **Default** turns every switch back on; the colour presets (Rainbow, Ocean…) and painting a colour leave them alone.
-- The zone switches are greyed out under effects that make their own colours (everything except Always and Breath). The light-bar switches always work.
+- **The switches work only with Always.** The keyboard runs an effect as one mode for all of it, so under any other effect (Breath included) a switched-off zone lit up again, and with Zone 1 off Breath went completely dark. Under an effect all six switches now show on and are greyed out, and every zone and bar gets its real colour. The switches you set are kept, and come back as soon as you choose Always again.
 - The Lighting page still fits at 200 % scaling (1280 x 720) without scrolling: the keyboard picture is a little smaller there.
-- Tested on a virtual screen only. Not yet tested on the laptop: a switched-off zone staying dark in Always and Breath, light bars switched off while an effect runs, and a switched-off zone staying dark after sleep.
+- Tested on the laptop: switches in Always, and that Breath and other effects ignored them (hence the change above). Not yet tested on the laptop: the greyed-out switches under effects, going from Always with a zone off to an effect and back, and a switched-off zone staying dark after sleep.
 
 ## 1.5.3 (2026-12-05)
 

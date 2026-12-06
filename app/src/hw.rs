@@ -146,10 +146,20 @@ fn rgb(v: u32) -> [u8; 3] {
 }
 
 impl Lighting {
-    /// The colours to send: a switched-off zone or light bar is black.
+    /// Whether the per-zone and light-bar switches apply. The firmware sends an
+    /// effect as one mode for the whole keyboard, so only Always can leave a
+    /// zone dark; under any effect every target shows its colour.
+    pub fn switches_apply(&self) -> bool {
+        self.effect == 0
+    }
+
+    /// The colours to send: in Always, a switched-off zone or light bar is black.
     pub fn shown_colours(&self) -> ([[u8; 3]; 4], [[u8; 3]; 2]) {
         let mut zones = self.zones;
         let mut bars = self.bars;
+        if !self.switches_apply() {
+            return (zones, bars);
+        }
         for (c, on) in zones.iter_mut().zip(self.zone_on) {
             if !on {
                 *c = [0; 3];
@@ -235,7 +245,11 @@ pub fn set_sleep(l: &Lighting) -> io::Result<()> {
 }
 
 pub fn set_effect(l: &Lighting) -> io::Result<()> {
-    if l.effect == 0 {
+    // With a switch off, Always left that target black on the keyboard, and the
+    // effect would use it: send the real colours first. (Between two effects this
+    // re-sends colours the keyboard already has; it's only slower.)
+    let switched_off = l.zone_on.contains(&false) || l.bar_on.contains(&false);
+    if l.effect == 0 || switched_off {
         set_colours_and_effect(l)
     } else {
         set_speed(l)?;
@@ -762,6 +776,20 @@ mod tests {
         assert_eq!(bars, [[0; 3], l.bars[1]]);
         assert_eq!((l.zones, l.bars), stored, "the stored colours are kept");
         assert_eq!(Lighting::default().shown_colours(), (l.zones, l.bars));
+    }
+
+    #[test]
+    fn effects_ignore_the_switches() {
+        let mut l = Lighting::default();
+        l.zone_on = [false, true, false, true];
+        l.bar_on = [false, false];
+        for effect in 1..EFFECTS.len() {
+            l.effect = effect;
+            assert_eq!(l.shown_colours(), (l.zones, l.bars), "effect {effect} shows every colour");
+        }
+        l.effect = 0;
+        assert_eq!(l.shown_colours().0[0], [0; 3], "Always applies them again");
+        assert_eq!(l.zone_on, [false, true, false, true], "the switches are kept");
     }
 
     #[test]

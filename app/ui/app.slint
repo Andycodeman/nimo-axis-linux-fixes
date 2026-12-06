@@ -602,8 +602,8 @@ component KeyboardView inherits Rectangle {
     }
 
     for k in keys: Rectangle {
-        // A switched-off zone stays dark in Always and Breath; other effects light every zone.
-        property <bool> on: lit && (zones-on[k.zone] || (effect != 0 && effect != 3));
+        // A switched-off zone stays dark only in Always; every effect lights every zone.
+        property <bool> on: lit && (zones-on[k.zone] || effect != 0);
         property <color> c: key-colour(k);
         property <float> lv: on ? base * key-level(k) : 0;
         property <bool> sel: selected == k.zone;
@@ -1403,8 +1403,8 @@ export component AppWindow inherits Window {
                                 min-height: 42px;
                                 width: narrow ? 190px : 230px;
                                 selected: selected-zone == 4;
-                                glow: bars-on[0] ? bars[0] : Theme.muted;
-                                icon-colour: light-on && bars-on[0] ? bars[0] : Theme.muted;
+                                glow: bars-on[0] || effect != 0 ? bars[0] : Theme.muted;
+                                icon-colour: light-on && (bars-on[0] || effect != 0) ? bars[0] : Theme.muted;
                                 clicked => { paint-target(4); }
                             }
                             Rectangle { horizontal-stretch: 1; }
@@ -1423,8 +1423,8 @@ export component AppWindow inherits Window {
                                 min-height: 42px;
                                 width: narrow ? 190px : 230px;
                                 selected: selected-zone == 5;
-                                glow: bars-on[1] ? bars[1] : Theme.muted;
-                                icon-colour: light-on && bars-on[1] ? bars[1] : Theme.muted;
+                                glow: bars-on[1] || effect != 0 ? bars[1] : Theme.muted;
+                                icon-colour: light-on && (bars-on[1] || effect != 0) ? bars[1] : Theme.muted;
                                 clicked => { paint-target(5); }
                             }
                         }
@@ -1441,26 +1441,29 @@ export component AppWindow inherits Window {
                             animate-preview: page == 2;
                             key-clicked(z) => { paint-target(z); }
                         }
-                        // On/off for each zone and light bar, in keyboard order.
+                        // On/off for each zone and light bar, in keyboard order. Only in
+                        // Always: the firmware runs an effect on the whole keyboard, so
+                        // under one they show on and greyed, and the saved state waits.
                         HorizontalLayout {
                             spacing: narrow ? 14px : 24px;
                             ZoneSwitch {
                                 text: "Left bar";
-                                checked: bars-on[0];
+                                checked: bars-on[0] || effect != 0;
+                                enabled: effect == 0;
                                 toggled(v) => { set-zone-on(4, v); }
                             }
                             Rectangle { horizontal-stretch: 1; }
                             for z in 4: ZoneSwitch {
                                 text: "Zone " + (z + 1);
-                                checked: zones-on[z];
-                                // Only Always and Breath show the zones' own colours.
-                                enabled: effect == 0 || effect == 3;
+                                checked: zones-on[z] || effect != 0;
+                                enabled: effect == 0;
                                 toggled(v) => { set-zone-on(z, v); }
                             }
                             Rectangle { horizontal-stretch: 1; }
                             ZoneSwitch {
                                 text: "Right bar";
-                                checked: bars-on[1];
+                                checked: bars-on[1] || effect != 0;
+                                enabled: effect == 0;
                                 toggled(v) => { set-zone-on(5, v); }
                             }
                         }
