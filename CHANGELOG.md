@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.1 (2026-12-29)
+
+- **The battery charge limit survives a reboot.** The laptop's firmware goes back to "no limit" every time it restarts, so a limit such as "stop at 80 %, start again below 75 %" was lost. The app now saves it in `charge.conf` and sets it again when you log in, as it does with the lighting.
+- A limit that is already set when you update is picked up by itself. If a reboot has already cleared it, set it once more on the Power Mode page.
+- A limit set in KDE's settings while the app is running is remembered too. To turn the limit off for good, use the switch in the app: turned off in KDE, it comes back at the next login, because the app can't tell that from the firmware forgetting it.
+- **The app starts at login again on laptops where it had stopped.** Running the install one-liner over a from-source install on top of the package deleted the package's login entry, and package upgrades never put it back, so neither the lighting nor the charge limit was set at login. The one-liner now restores it.
+- Tested with a simulated battery, not yet across a real reboot of the laptop.
+
 ## 1.6.0 (2026-12-06)
 
 - **On/off switches for each keyboard zone and light bar.** A row under the keyboard on the Lighting page has six switches: Left bar, Zone 1 to Zone 4 and Right bar. The keyboard has 4 zones (zone 4 is the number pad and the keys above it). A switched-off zone or bar is sent as black and drawn dark in the keyboard picture; its colour is kept, so switching it back on brings the colour back.

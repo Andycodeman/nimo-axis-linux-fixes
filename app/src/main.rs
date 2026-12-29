@@ -1,9 +1,9 @@
 //! NIMO Control Center for Linux.
 //!
 //! `nimo-control-center` opens the window; `nimo-control-center --tray` starts in
-//! the tray only (for autostart). Either way the saved lighting is re-applied,
-//! because the keyboard forgets it across reboots. Only one copy runs: a second
-//! launch shows the first copy's window (see `single`).
+//! the tray only (for autostart). Either way the saved lighting and charge limit
+//! are re-applied, because the laptop forgets them across reboots. Only one copy
+//! runs: a second launch shows the first copy's window (see `single`).
 
 slint::include_modules!();
 
@@ -16,7 +16,7 @@ mod update;
 
 use ksni::blocking::TrayMethods;
 use slint::{Color, ComponentHandle, ModelRc, VecModel};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -216,6 +216,17 @@ fn background(weak: &slint::Weak<AppWindow>, what: &'static str, f: impl FnOnce(
     let _ = hardware_queue().send(Box::new(move || report(&weak, what, f())));
 }
 
+/// The same for a write nobody clicked: success leaves the status line alone.
+fn background_quiet(weak: &slint::Weak<AppWindow>, what: &'static str, f: impl FnOnce() -> io::Result<()> + Send + 'static) {
+    let weak = weak.clone();
+    let _ = hardware_queue().send(Box::new(move || {
+        let result = f();
+        if result.is_err() {
+            report(&weak, what, result);
+        }
+    }));
+}
+
 /// The charge limit's header line, from sysfs so a change made in KDE shows too.
 fn show_charge_status(ui: &AppWindow) {
     let limit = hw::charge_limit().filter(|&end| end < 100).map(|end| (end, hw::charge_start().unwrap_or(0)));
@@ -228,6 +239,24 @@ fn write_charge_start(start: u8) -> io::Result<()> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
         r => r,
     }
+}
+
+/// Save the charge limit in force, so it can be put back after a reboot. Runs on
+/// the hardware queue, after the write.
+fn save_charge_in_force() -> io::Result<()> {
+    match hw::charge() {
+        Some(c) if hw::load_charge() != Some(c) => hw::save_charge(&c),
+        _ => Ok(()),
+    }
+}
+
+/// The firmware goes back to no limit at every reboot: put the saved one back.
+fn reapply_charge(weak: &slint::Weak<AppWindow>) {
+    background_quiet(weak, "set the charge limit again", || {
+        let Some(c) = hw::forgotten_charge(hw::charge(), hw::load_charge()) else { return Ok(()) };
+        hw::set_charge_limit(c.end)?;
+        if c.start > 0 { write_charge_start(c.start) } else { Ok(()) }
+    });
 }
 
 fn show_temp_limits(ui: &AppWindow, t: &hw::TempLimits) {
@@ -458,11 +487,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ui.set_win_key(hw::key_enabled(hw::KEYS[0].0).unwrap_or(true));
     ui.set_fn_key(hw::key_enabled(hw::KEYS[1].0).unwrap_or(true));
     ui.set_prtsc_key(hw::key_enabled(hw::KEYS[2].0).unwrap_or(true));
-    let limit = hw::charge_limit().unwrap_or(100);
+    // A limit the firmware forgot is on its way back (reapply_charge, below).
+    let now = hw::charge();
+    let coming = if preview.is_none() && !replaced { hw::forgotten_charge(now, hw::load_charge()) } else { None };
+    let hw::Charge { end: limit, start: hw_start } = coming.or(now).unwrap_or(hw::Charge { end: 100, start: 0 });
     ui.set_limit_charge(limit < 100);
     ui.set_charge_limit(if limit < 100 { limit as i32 } else { 80 });
     // No setting of its own: a start below end - 1 means it's on.
-    let hw_start = hw::charge_start().unwrap_or(0);
     let wait = hw::waits_to_recharge(limit, hw_start);
     ui.set_charge_wait(wait);
     // Not waiting: just below the limit, the slider's top, for when it's turned on.
@@ -484,6 +515,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.set_page(p);
     } else if driver_ok && !replaced {
         change_lighting(&weak, &shared, |_| {}, hw::apply_lighting);
+        reapply_charge(&weak);
     }
 
     // ---- power mode ----
@@ -668,7 +700,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let w = weak.clone();
         ui.on_set_charge_limit(move |on, pct| {
             if !on {
-                background(&w, "change the charge limit", || hw::set_charge_limit(100));
+                background(&w, "change the charge limit", || {
+                    hw::set_charge_limit(100)?;
+                    save_charge_in_force()
+                });
                 return;
             }
             let pct = pct.clamp(50, 95);
@@ -682,7 +717,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let start = if ui.get_charge_wait() { start as u8 } else { end - 1 };
             background(&w, "change the charge limit", move || {
                 hw::set_charge_limit(end)?;
-                write_charge_start(start)
+                write_charge_start(start)?;
+                save_charge_in_force()
             });
         });
     }
@@ -698,7 +734,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if on {
                 ui.set_charge_start(start);
             }
-            background(&w, "change when charging starts", move || write_charge_start(start as u8));
+            background(&w, "change when charging starts", move || {
+                write_charge_start(start as u8)?;
+                save_charge_in_force()
+            });
         });
     }
     {
@@ -710,7 +749,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             let start = pct.clamp(20, ui.get_charge_limit() - 5);
             ui.set_charge_start(start);
-            background(&w, "change when charging starts", move || hw::set_charge_start(start as u8));
+            background(&w, "change when charging starts", move || {
+                hw::set_charge_start(start as u8)?;
+                save_charge_in_force()
+            });
         });
     }
     {
@@ -859,6 +901,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let carried = std::env::var(single::DRIVER_SEEN_VAR).ok();
     let (loaded, build) = single::driver_baseline(replaced, carried, (driver_ok, hw::driver_srcversion()));
     let driver_seen = RefCell::new((loaded, build, false));
+    let charge_seen = Cell::new(None);
     let refresh = {
         let (w, s, u) = (weak.clone(), shared.clone(), updates.clone());
         let tray = tray.clone();
@@ -901,11 +944,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     seen.2 = false;
                     if persist {
                         change_lighting(&w, &s, |_| {}, hw::apply_lighting);
+                        reapply_charge(&w);
                     }
                 }
                 seen.0 = ok;
             }
             drop(seen);
+            // Remember a limit set outside the app (KDE) or before it saved them. Not
+            // "no limit": the firmware forgetting it looks the same.
+            let charge = hw::charge().filter(|c| c.end < 100);
+            if charge_seen.replace(charge) != charge && charge.is_some() && persist {
+                background_quiet(&w, "save the charge limit", save_charge_in_force);
+            }
             let fan_mode = hw::fan_mode();
             if let Some(mode) = fan_mode {
                 ui.set_fan_mode(mode as i32);

@@ -586,6 +586,51 @@ pub fn save_temp_limits(t: &TempLimits) -> io::Result<()> {
     write_config("temps.conf", &t.format())
 }
 
+// ---- saved charge limit ------------------------------------------------------------
+
+/// Stop charging at `end` % (100 = no limit), start again below `start` %.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Charge {
+    pub end: u8,
+    pub start: u8,
+}
+
+impl Charge {
+    /// None for numbers the driver would refuse.
+    fn parse(text: &str) -> Option<Self> {
+        let get = |key: &str| {
+            text.lines().filter_map(|l| l.split_once('=')).find(|(k, _)| k.trim() == key)?.1.trim().parse().ok()
+        };
+        let c = Charge { end: get("end")?, start: get("start")? };
+        // Start 0: no limit, or a driver older than 0.8.
+        let start_ok = c.start == 0 || (20..c.end).contains(&c.start);
+        ((20..=100).contains(&c.end) && start_ok).then_some(c)
+    }
+
+    fn format(&self) -> String {
+        format!("end={}\nstart={}\n", self.end, self.start)
+    }
+}
+
+/// What the laptop is using now.
+pub fn charge() -> Option<Charge> {
+    Some(Charge { end: charge_limit()?, start: charge_start().unwrap_or(0) })
+}
+
+/// charge.conf: the last charge limit, because the firmware forgets it at reboot.
+pub fn load_charge() -> Option<Charge> {
+    Charge::parse(&fs::read_to_string(config_file("charge.conf")?).ok()?)
+}
+
+pub fn save_charge(c: &Charge) -> io::Result<()> {
+    write_config("charge.conf", &c.format())
+}
+
+/// The saved limit, if the firmware has gone back to no limit since.
+pub fn forgotten_charge(now: Option<Charge>, saved: Option<Charge>) -> Option<Charge> {
+    saved.filter(|s| s.end < 100 && now.is_none_or(|n| n.end == 100))
+}
+
 // ---- update check ---------------------------------------------------------------
 
 /// update.conf: the "Check for updates" switch and what the last check found.
@@ -632,6 +677,27 @@ mod tests {
         assert!(!waits_to_recharge(100, 75));
         // A limit with no start read back (a driver older than 0.8).
         assert!(!waits_to_recharge(80, 0));
+    }
+
+    #[test]
+    fn charge_conf_round_trip() {
+        for c in [Charge { end: 80, start: 75 }, Charge { end: 100, start: 0 }, Charge { end: 80, start: 0 }] {
+            assert_eq!(Charge::parse(&c.format()), Some(c));
+        }
+        // Damaged, or numbers the driver refuses.
+        for bad in ["", "end=80\n", "end=x\nstart=75\n", "end=10\nstart=0\n", "end=80\nstart=80\n", "end=80\nstart=5\n", "end=120\nstart=75\n"] {
+            assert_eq!(Charge::parse(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_forgotten_limit_is_put_back() {
+        let (off, mine, kde) = (Charge { end: 100, start: 0 }, Charge { end: 80, start: 75 }, Charge { end: 90, start: 89 });
+        assert_eq!(forgotten_charge(Some(off), Some(mine)), Some(mine), "after a reboot");
+        assert_eq!(forgotten_charge(None, Some(mine)), Some(mine), "the driver isn't loaded yet");
+        assert_eq!(forgotten_charge(Some(kde), Some(mine)), None, "a limit set elsewhere is left alone");
+        assert_eq!(forgotten_charge(Some(off), Some(off)), None, "switched off");
+        assert_eq!(forgotten_charge(Some(off), None), None, "never set");
     }
 
     /// A throwaway sysfs root, removed when dropped.

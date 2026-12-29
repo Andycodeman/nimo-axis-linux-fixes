@@ -150,7 +150,10 @@ if command -v apt-get >/dev/null && [ ! -f "$(dirname "$0")/driver/nimo-wmi.c" ]
 	fetch "$DEB_URL" "$WORK/nimo-control-center_amd64.deb" || die "couldn't download $DEB_URL (is curl or wget installed?)"
 	remove_script_install
 	say "Installing it (apt builds the driver for your kernel; this takes a minute)"
-	sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "$WORK/nimo-control-center_amd64.deb"
+	# confmiss: dpkg never puts back a deleted /etc file by itself, and the login autostart is one.
+	# remove_script_install deletes it when a script install was put on top of the package.
+	sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confmiss \
+		"$WORK/nimo-control-center_amd64.deb"
 	sudo modprobe nimo_wmi 2>/dev/null || true
 	say "Done"
 	note "Driver and app installed as the package \"nimo-control-center\"."

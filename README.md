@@ -98,7 +98,7 @@ or the uninstall one-liner, which also cleans up installs made without the packa
 curl -fsSL https://raw.githubusercontent.com/Andycodeman/nimo-axis-linux-fixes/main/uninstall.sh | sh
 ```
 
-Every route removes the driver, the app and the permissions rule, and sets the battery charge limit back to 100 %. Your saved lighting and presets stay in `~/.config/nimo-control-center` unless you delete that folder (or pass `-s -- --purge` after `sh`).
+Every route removes the driver, the app and the permissions rule, and sets the battery charge limit back to 100 %. Your saved lighting, presets and charge limit stay in `~/.config/nimo-control-center` unless you delete that folder (or pass `-s -- --purge` after `sh`).
 
 ---
 
@@ -128,7 +128,7 @@ The same four pages as NIMO's Windows Control Center, in the same look:
 - **Tray icon:** power mode, fan speed **Auto / Max (fan 1)**, keyboard light, effects and presets, with fan speeds on hover.
 - **Update notice:** every time you launch it, and once a day while it runs, the app asks GitHub whether there's a newer release. If there is, the window shows a banner, the tray icon gets a dot and an **Update to X…** entry, and you get one desktop notification for that version. **Update…** shows what's new and the one-line install command, with **Copy** and **Open a terminal**; **Skip this version** stops the notice until the next one.
 
-Changes apply as you make them and are re-applied when you log in. The keyboard itself forgets its lighting at every reboot.
+Changes apply as you make them and are re-applied when you log in. The laptop itself forgets its lighting and its battery charge limit at every reboot. (Turn the limit off in the app rather than in KDE, or it comes back at the next login.)
 
 ### The nimo-wmi driver
 
